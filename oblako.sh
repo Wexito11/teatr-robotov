@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Обучение движений для AgiBot X2 и Unitree G1 на арендованном сервере с видеокартой NVIDIA.
+# Обучение движений для AgiBot X2 и Unitree G1, R1, H2 на арендованном сервере с видеокартой NVIDIA.
 #
 #   bash oblako.sh drayver          # поставить драйвер NVIDIA на чистую Ubuntu (Yandex Cloud)
 #   bash oblako.sh proverka         # подходит ли сервер
 #   bash oblako.sh x2               # AgiBot X2 Ultra: одна политика на все движения
 #   bash oblako.sh vse              # Unitree G1: одна политика на все движения (BlinkMimic)
+#   bash oblako.sh r1               # Unitree R1: то же
+#   bash oblako.sh h2               # Unitree H2: то же
+#   bash oblako.sh ochered r1 h2    # дождаться конца идущего обучения, затем учить R1 и H2 и выключить сервер
+#   bash oblako.sh hod              # посмотреть, как идёт обучение
 #   bash oblako.sh odno talk        # Unitree G1: одно движение кодом Unitree, для запуска на роботе
 #   bash oblako.sh odno talk 23     # то же для G1 с 23 суставами
 #
-# Сколько часов учить: CHASOV=4 bash oblako.sh x2. Без CHASOV: x2 учится 3 часа, vse около получаса.
+# Сколько часов учить: CHASOV=4 bash oblako.sh x2. Без CHASOV: x2 учится 3 часа, r1 и h2 по полтора, vse около получаса.
 # VYKL=1: выключить сервер через 5 минут после окончания, даже если была ошибка.
 # Если x2 или odno прервали, та же команда продолжит с последнего сохранения. Начать заново: ZANOVO=1
 # Запускайте внутри tmux, чтобы обрыв связи не остановил обучение.
@@ -20,6 +24,8 @@ WORK="${WORK:-$HOME/teatr_obuchenie}"
 CSV29="$KIT/motions/csv/unitree_g1_29dof"
 CSV23="$KIT/motions/csv/unitree_g1_23dof"
 CSVX2="$KIT/motions/csv/agibot_x2_ultra"
+# куда складывать архивы с результатом: на сервере Yandex их ждёт папка teatr_robotov, даже если скрипт запущен из другой
+[ -n "${KUDA:-}" ] || { [ -d "$HOME/teatr_robotov" ] && KUDA="$HOME/teatr_robotov" || KUDA="$KIT"; }
 BLINK_COMMIT=d264658      # версии, по которым написан этот скрипт
 MJLAB_COMMIT=9a8e131
 LMR_COMMIT=dc9c4d0
@@ -29,7 +35,7 @@ PCI="${PCI:-/sys/bus/pci/devices}"
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
 say() { printf '\n== %s\n' "$*"; }
 die() { echo "СТОП: $*" >&2; exit 1; }
-usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 
 paket() {  # установка пакетов без вопросов; ждёт, если Ubuntu в это время обновляется сама
   $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o DPkg::Lock::Timeout=600 "$@"
@@ -52,13 +58,14 @@ proverka() {
   say "Проверка сервера"
   command -v nvidia-smi >/dev/null || die "нет драйвера NVIDIA. Поставьте его: bash oblako.sh drayver, затем sudo reboot"
   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || die "видеокарта не отвечает. Если драйвер только что поставлен, нужна перезагрузка: sudo reboot"
-  local drv mem free
+  local drv mem free nado=35
+  compgen -G "$WORK/*/.venv" >/dev/null && nado=15   # часть программ уже стоит
   drv=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader | head -1 | cut -d. -f1)
   mem=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1)
   free=$(df --output=avail -BG "$HOME" | tail -1 | tr -dc 0-9)
   [ "$drv" -ge 570 ] || die "драйвер $drv старый, для CUDA 12.8 нужен 570 или новее. Возьмите обычный образ Ubuntu 22.04 LTS и выполните: bash oblako.sh drayver"
   [ "$mem" -ge 11000 ] || echo "ВНИМАНИЕ: памяти ${mem} МБ. Настройки рассчитаны на 24 ГБ, может не хватить."
-  [ "$free" -ge 35 ] || die "свободно ${free} ГБ, нужно около 40"
+  [ "$free" -ge "$nado" ] || die "свободно ${free} ГБ, нужно хотя бы $nado"
   local need=()
   for c in git curl python3 ffmpeg tar; do command -v "$c" >/dev/null || need+=("$c"); done
   command -v g++ >/dev/null || need+=(build-essential)
@@ -114,35 +121,108 @@ print("Правка для коротких движений на месте.")
 PY
 }
 
-vse() {
+model_unitree() {  # model_unitree <папка blinkmimic> <r1|h2>: официальная модель робота для обучения
+  local t="$WORK/unitree_modeli"
+  [ -d "$t/.git" ] || git clone -q --filter=blob:none --no-checkout https://github.com/unitreerobotics/unitree_rl_mjlab "$t"
+  git -C "$t" sparse-checkout set --no-cone /LICENSE /src/assets/robots/unitree_r1/ /src/assets/robots/unitree_h2/
+  git -C "$t" checkout -q "$MJLAB_COMMIT"
+  python3 "$KIT/unitree/podgotovka.py" "$1" "$t" "$2" || die "модель $2 не подключилась"
+}
+
+blink_gotov() {  # скачивает BlinkMimic и подключает модель робота
   proverka; mkdir -p "$WORK"
-  local b="$WORK/blinkmimic" run ck out
   say "Скачиваю BlinkMimic и зависимости (несколько гигабайт)"
-  skachat fuyichen0725/blinkmimic "$b" "$BLINK_COMMIT"
-  popravka_blink "$b"
-  cd "$b"; uv sync
-  model_g1 "$b"
-  run="logs/teatr_$(date +%m%d_%H%M)"
-  local srok=(); [ -z "${CHASOV:-}" ] || srok=(--iterations 320000 --max_hours "$CHASOV")
-  say "Обучение: $(ls "$CSV29"/*.csv | wc -l) движений, $([ -n "${CHASOV:-}" ] && echo "$CHASOV ч" || echo "3500 итераций")"
+  skachat fuyichen0725/blinkmimic "$1" "$BLINK_COMMIT"
+  popravka_blink "$1"
+  (cd "$1" && uv sync)
+  case "$2" in g1) model_g1 "$1" ;; *) model_unitree "$1" "$2" ;; esac
+}
+
+itog_proverki() {  # itog_proverki <файл>: коротко по-русски, что получилось
+  python3 - "$1" "$2" <<'PY' || true
+import json, re, sys
+s = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+r = json.loads(re.search(r'\{\s*"norm_return".*?\n\}', s, re.S)[0])
+plokho = r["failed"]
+print(f"\n{sys.argv[2].upper()}: точность {r['norm_return'] * 100:.0f} из 100, не удержал движений: {len(plokho)}" + (f" ({', '.join(plokho)})" if plokho else ""))
+PY
+}
+
+vse() {  # vse [g1|r1|h2]
+  local r="${1:-g1}" b="$WORK/blinkmimic" csv imya run ck out srok=() chasov="${CHASOV:-}"
+  case "$r" in g1) csv="$CSV29"; imya=vse ;; *) csv="$KIT/motions/csv/unitree_$r"; imya="$r"; chasov="${CHASOV:-1.5}" ;; esac
+  blink_gotov "$b" "$r"
+  cd "$b"
+  run="logs/teatr_${imya}_$(date +%m%d_%H%M)"
+  [ -z "$chasov" ] || srok=(--iterations 320000 --max_hours "$chasov")
+  say "Обучение ${r^^}: движений $(ls "$csv"/*.csv | wc -l), $([ -n "$chasov" ] && echo "$chasov ч" || echo "3500 итераций")"
   # shellcheck disable=SC2046,SC2086
-  bash scripts/train.sh "$run" --motion_dir "$CSV29" --seed 0 "${srok[@]}" $(nastroyki_karty) ${DOP:-}
+  bash scripts/train.sh "$run" --robot "$r" --motion_dir "$csv" --seed 0 "${srok[@]}" $(nastroyki_karty) ${DOP:-}
   ck=$(ls "$run"/ckpt_*.pt 2>/dev/null | sort | tail -1) || true
   [ -n "$ck" ] || die "обучение не дошло до первого сохранения, ошибка выше. Полный текст: $b/$run/stdout.log"
   say "Проверка в симуляции: какие движения робот выдержал"
-  PYTHONPATH=src uv run python -m blinkmimic.evaluate --run_dir "$run" --ckpt "$ck" --motion_dir "$CSV29" --record "$run/proverka.npz" | tee "$run/proverka.txt"
+  PYTHONPATH=src uv run python -m blinkmimic.evaluate --robot "$r" --run_dir "$run" --ckpt "$ck" --motion_dir "$csv" --record "$run/proverka.npz" | tee "$run/proverka.txt"
+  itog_proverki "$run/proverka.txt" "$r"
   say "Видео: робот и полупрозрачный образец"
-  PYTHONPATH=src MUJOCO_GL=egl uv run python tools/render.py "$run/proverka.npz" "$run/video.mp4" --clips talk knock build horovod dance_step joy_jump --seconds 8 \
+  PYTHONPATH=src MUJOCO_GL=egl uv run python tools/render.py "$run/proverka.npz" "$run/video.mp4" --robot "$r" --clips super_jump star_jump jump_turn side_jumps high_kick squat_dance dance_step talk --seconds 6 \
     || echo "Видео не записалось, политика при этом сохранена."
   say "Экспорт в ONNX"
   mkdir -p "$run/onnx"
-  for f in ${ONNX:-talk knock build horovod}; do   # другой список: ONNX="bow clap" bash oblako.sh vse
-    PYTHONPATH=src uv run python tools/export_onnx.py --robot g1 --ckpt "$ck" --motion "$CSV29/$f.csv" --out "$run/onnx/$f.onnx" >/dev/null || echo "Не удалось экспортировать $f"
+  for f in ${ONNX:-talk knock build horovod super_jump star_jump}; do   # другой список: ONNX="bow clap" bash oblako.sh vse
+    PYTHONPATH=src uv run python tools/export_onnx.py --robot "$r" --ckpt "$ck" --motion "$csv/$f.csv" --out "$run/onnx/$f.onnx" >/dev/null || echo "Не удалось экспортировать $f"
   done
-  out="$KIT/rezultat_vse_$(date +%m%d_%H%M).tar.gz"
+  out="$KUDA/rezultat_${imya}_$(date +%m%d_%H%M).tar.gz"
   local files=(); for f in proverka.txt video.mp4 onnx stdout.log args.json "$(basename "$ck")"; do [ -e "$run/$f" ] && files+=("$f"); done
   tar -czf "$out" -C "$run" "${files[@]}"
   say "Готово: $out"
+}
+
+proba() {  # proba <r1|h2>: всё скачать и проверить модель на процессоре, видеокарту не занимает
+  local b="$WORK/blinkmimic" mem
+  case "${1:-}" in r1|h2) ;; *) die "проверять можно r1 или h2" ;; esac
+  blink_gotov "$b" "$1"
+  mem=$(awk '/MemAvailable/{printf "%d", $2/1024}' /proc/meminfo)
+  if [ "$mem" -lt "${MEM_NUZHNO:-4500}" ]; then echo "Свободной памяти ${mem} МБ, проверку ${1^^} пропускаю, чтобы не мешать идущему обучению."; return 0; fi
+  say "Проверяю ${1^^} в симуляторе на процессоре, 3–10 минут"
+  (cd "$b" && PYTHONPATH=src nice -n 15 uv run python "$KIT/unitree/proverka_modeli.py" "$1" "$KIT/motions/csv/unitree_$1")
+}
+
+idet_obuchenie() { pgrep -f '^bash ([^ ]*/)?oblako\.sh (x2|vse|odno|r1|h2)( |$)' >/dev/null || pgrep -f 'train_supermimic\.py|blinkmimic\.(train|evaluate)' >/dev/null; }
+
+hod() {  # как идёт обучение сейчас, ничего не трогает
+  local x="$WORK/x2_obuchenie/popytka.txt" l
+  if [ -s "$x" ]; then
+    say "AgiBot X2, последнее изменение $(date -r "$x" '+%d.%m %H:%M')"
+    l=$(tr '\r' '\n' <"$x" | grep -aE '^it +[0-9]' || true)
+    if [ -n "$l" ]; then echo "$l" | awk 'NR==1' ; echo "…"; echo "$l" | tail -n 4; echo "return — оценка за движение, length — сколько шагов робот держится. Оба числа должны расти."
+    else tail -n 3 "$x"; fi
+  fi
+  l=$(ls -td "$WORK"/blinkmimic/logs/teatr_*/ 2>/dev/null | head -1) || true
+  if [ -n "$l" ] && [ -s "$l/stdout.log" ]; then say "$(basename "$l")"; grep -aE '^it [0-9]' "$l/stdout.log" | tail -n 3 || true; fi
+  idet_obuchenie && say "Обучение идёт, на часах сервера $(date +%H:%M)" || say "Обучение сейчас не идёт"
+}
+
+ochered() {  # ochered r1 h2: проверить сейчас, учить после того, как закончится идущее обучение
+  local r gotovy=()
+  [ $# -gt 0 ] || die "кого учить: bash oblako.sh ochered r1 h2"
+  if [ -z "${TMUX:-}" ] && [ -t 1 ] && command -v tmux >/dev/null; then   # чтобы закрытое окно ничего не остановило
+    exec tmux new-session -A -s ochered "KUDA='$KUDA' VYKL='${VYKL:-}' CHASOV='${CHASOV:-}' DOP='${DOP:-}' bash '$KIT/oblako.sh' ochered $*; echo; read -rp 'Нажмите Enter, чтобы закрыть окно '"
+  fi
+  exec > >(tee -a "$KUDA/rezultat_ochered.txt") 2>&1
+  for r in "$@"; do case "$r" in r1|h2) ;; *) die "в очередь можно поставить r1 и h2, а не $r" ;; esac; done
+  for r in "$@"; do
+    if CHASOV="" VYKL="" bash "$KIT/oblako.sh" proba "$r"; then gotovy+=("$r"); else echo "ВНИМАНИЕ: ${r^^} проверку не прошёл, в очередь не ставлю. Ошибка выше."; fi
+  done
+  [ ${#gotovy[@]} -gt 0 ] || die "учить некого. Идущее обучение это не трогает"
+  if idet_obuchenie; then
+    say "Всё готово. Жду, когда закончится идущее обучение, потом сам начну: ${gotovy[*]^^}"
+    echo "Это окно можно закрыть. Посмотреть, как идёт: bash $KIT/oblako.sh hod"
+    while idet_obuchenie; do sleep "${PAUZA:-15}"; done
+  fi
+  VYKL="${VYKL:-1}"; trap itog EXIT
+  $SUDO shutdown -c >/dev/null 2>&1 || true   # прошлое обучение могло назначить выключение
+  for r in "${gotovy[@]}"; do VYKL="" bash "$KIT/oblako.sh" "$r" || echo "ВНИМАНИЕ: обучение ${r^^} закончилось с ошибкой, она выше"; done
+  say "Очередь закончена"
 }
 
 nomer() { ls "$1" | sed -n 's/^model_\([0-9]*\)\.pt$/\1/p' | sort -n | tail -1; }  # последняя сохранённая итерация
@@ -200,7 +280,7 @@ odno() {
   say "Видео из симуляции"
   MUJOCO_GL=egl python scripts/play.py "$task" --motion_file="$dir/teatr_$move.npz" --checkpoint_file="$ck" --video True --video-length 400 --num-envs 1 --viewer viser &
   local pid=$!; for _ in $(seq 90); do sleep 2; compgen -G "$log/videos/play/*.mp4" >/dev/null && break; kill -0 $pid 2>/dev/null || break; done; sleep 3; kill $pid 2>/dev/null || true
-  out="$KIT/rezultat_${move}_$(date +%m%d_%H%M).tar.gz"
+  out="$KUDA/rezultat_${move}_$(date +%m%d_%H%M).tar.gz"
   local files=(); for f in policy.onnx params videos "$(basename "$ck")"; do [ -e "$log/$f" ] && files+=("$f"); done
   tar -czf "$out" -C "$log" "${files[@]}" -C "$PWD/$dir" "teatr_$move.npz"
   say "Готово: $out"
@@ -230,7 +310,7 @@ PY
 }
 
 x2() {
-  local chasov="${CHASOV:-3}" m="$WORK/loco_mujoco_real" dv="$WORK/x2_dvizheniya" run="$WORK/x2_obuchenie" gotov="$KIT/rezultat_x2_prodolzhenie.tar.gz"
+  local chasov="${CHASOV:-3}" m="$WORK/loco_mujoco_real" dv="$WORK/x2_dvizheniya" run="$WORK/x2_obuchenie" gotov="$KUDA/rezultat_x2_prodolzhenie.tar.gz"
   local ck mem envs konec popytka=0 rc f puti="" out arhiv dop=()
   proverka; mkdir -p "$WORK"
   say "Скачиваю код обучения X2 и зависимости (несколько гигабайт)"
@@ -290,7 +370,7 @@ x2() {
   say "Проверка: каждое движение от начала до конца, с видео"
   MUJOCO_GL=egl python "$KIT/x2/proverka_x2.py" "$m" "$out/politika" "$out" --video || echo "Проверка прервалась, политика при этом сохранена."
   cp "$run/metrics.csv" "$run/zhurnal.txt" "$out/" 2>/dev/null || true
-  arhiv="$KIT/rezultat_x2_$(date +%m%d_%H%M).tar.gz"
+  arhiv="$KUDA/rezultat_x2_$(date +%m%d_%H%M).tar.gz"
   tar -czf "$arhiv" -C "$out" .
   tar -czf "$gotov.tmp" -C "$run" --transform "s/$(basename "$ck")/SuperMimicJax_saved.pkl/" "$(basename "$ck")" razmer && mv "$gotov.tmp" "$gotov"
   say "Готово: $arhiv"
@@ -307,7 +387,7 @@ itog() {  # при VYKL=1 выключает сервер после обуче�
   exit "$rc"
 }
 
-case "${1:-}" in x2|vse|odno)
+case "${1:-}" in x2|vse|odno|r1|h2)
   [[ "${CHASOV:-1}" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v h="${CHASOV:-1}" 'BEGIN{exit !(h>0)}' || die "CHASOV — это число часов, например 4 или 0.5"
   $SUDO shutdown -c >/dev/null 2>&1 || true   # отменить выключение, назначенное прошлым обучением
   trap itog EXIT ;;
@@ -316,7 +396,11 @@ case "${1:-}" in
   drayver) drayver ;;
   proverka) proverka ;;
   x2) x2 ;;
-  vse) vse ;;
+  vse) vse g1 ;;
+  r1|h2) vse "$1" ;;
+  proba) proba "${2:-}" ;;
+  ochered) shift; ochered "$@" ;;
+  hod) hod ;;
   odno) shift; odno "$@" ;;
   *) usage ;;
 esac

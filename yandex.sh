@@ -330,16 +330,16 @@ nastroit() {  # комплект, драйвер, перезагрузка, пр
 
 proverit_zadanie() {  # проверяет параметры обучения, настройки складывает в ZADANIE
   local a v; ZADANIE=""; for a in "$@"; do [[ "$a" =~ ^[a-z0-9_]+$ ]] || die "непонятный параметр $a"; done
-  case "$1" in x2|vse|odno) ;; *) die "учить можно x2, vse или odno, а не $1" ;; esac
+  case "$1" in x2|vse|r1|h2|odno) ;; *) die "учить можно x2, vse, r1, h2 или odno, а не $1" ;; esac
   [[ "${CHASOV:-1}" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "CHASOV — это число часов, например 4 или 0.5"
   for v in CHASOV VYKL ITER ENVS ZANOVO DOP ONNX; do [ -z "${!v:-}" ] || ZADANIE+="$v=$(printf %q "${!v}") "; done
 }
 uchit() {
-  [ $# -gt 0 ] || die "что учить: bash yandex.sh uchit x2, uchit vse или uchit odno talk"
+  [ $# -gt 0 ] || die "что учить: bash yandex.sh uchit x2, uchit vse, uchit r1, uchit h2 или uchit odno talk"
   local cmd; proverit_zadanie "$@"; cmd="$ZADANIE"
   vhod; adres
   if ! drayver_rabotaet; then say "Сервер ещё не настроен, заканчиваю настройку"; nastroit; fi
-  if nadezhno "pgrep -f 'oblako[.]sh (x2|vse|odno)'" >/dev/null; then
+  if nadezhno "pgrep -f 'oblako[.]sh (x2|vse|odno|r1|h2|ochered)'" >/dev/null; then
     die "на сервере уже идёт обучение. Посмотреть: bash yandex.sh vojti"
   fi
   obnovit
@@ -417,6 +417,7 @@ prinyal() {  # ждёт, пока на экране сервера появит�
 
 pusk() {
   [ $# -gt 0 ] || die "что учить: bash yandex.sh pusk x2, pusk vse или pusk odno talk"
+  case "$1" in r1|h2) die "R1 и H2 так запустить нельзя, нужно подключение к серверу: bash yandex.sh uchit $1" ;; esac
   proverit_zadanie "$@"; vhod; est || die "сервера $NAME нет. Создать: bash yandex.sh poisk"
   echo "Сервер перезагрузится и начнёт учиться сам. Если на нём уже идёт обучение, оно прервётся."
   da "Запустить?" || return 0

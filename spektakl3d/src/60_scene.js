@@ -1,5 +1,5 @@
 /* ---------- шейдеры ---------- */
-let roof,aud,P1,PS,PB,PL,PP,sets,setsFloor,ledTex,shTex,shFB,beam,quadG,flake,mark,SHN;
+let roof,aud,wings,P1,PS,PB,PL,PP,sets,setsFloor,ledTex,shTex,shFB,beam,quadG,flake,mark,SHN;
 const LP=[0,10,9],LVP=mul(ortho(8.5,8,2,26),look(LP,[0,0,-3.4]));
 function setup(){
  P1=prog(`in vec3 aP;in vec3 aN;in vec4 aC;in vec4 aM;uniform mat4 M,VP,LVP;out vec3 w,n;out vec4 c,l,mt;void main(){vec4 p=M*vec4(aP,1.);w=p.xyz;n=mat3(M)*aN;c=aC;mt=aM;l=LVP*p;gl_Position=VP*p;}`,
@@ -35,8 +35,12 @@ function setup(){
  for(const s of[-1,1])for(const[x,z]of[[6.9,-11.6],[11.4,-10.2]]){S0.box(3.4,2.5,.12,.01,wht,[s*x,1.25,z]);S0.box(3.42,.78,.13,.01,red,[s*x,.4,z+.01]);S0.box(2.7,.06,.02,.005,[.9,.85,.85,0],[s*x,.62,z+.09]);for(let i=0;i<3;i++){const cx=s*x-1.05+i*1.05,h=q();S0.box(.82,1.1,.05,.01,blk,[cx,1.65,z+.09]);S0.grid(3,4,(u,v)=>[[cx-.36+u*.72,1.17+v*.96,z+.121],[0,0,1]],[.12+.3*h,.1+.18*q(),.08+.22*(1-h),0]);S0.ball(.13,.16,.02,[.5,.42,.3,0],[cx+(q()-.5)*.2,1.6,z+.12])}}
  // сцена-подиум и белая стена с экраном
  S0.box(13,.72,2.7,.02,wht,[0,.36,-8.55]);S0.box(13,.05,.06,.01,[.9,.3,.25,.5],[0,.7,-7.19]);S0.box(13.4,5.9,.35,.03,wht,[0,2.95,-9.55]);S0.box(8.3,3.5,.12,.02,blk,[0,3.05,-9.36]);
- for(let i=0;i<4;i++)S0.box(1.5,.09,.32,.01,blk,[5.6,.14+i*.18,-6.1-i*.32]);for(const s of[-1,1])S0.box(.05,.75,1.4,.01,blk,[5.6+s*.78,.37,-6.6]);
- for(const s of[-1,1]){S0.box(.62,.52,.72,.02,blk,[s*7.5,.26,-6.5]);S0.box(.1,2.1,.13,.02,blk,[s*7.5,1.6,-6.55]);for(let i=0;i<9;i++)S0.box(.075,.19,.01,.004,[.07,.07,.08,0],[s*7.5,.72+i*.215,-6.48])}
+ for(let i=0;i<4;i++)S0.box(1.5,.09,.32,.01,blk,[6.45,.14+i*.18,-6.1-i*.32]);for(const s of[-1,1])S0.box(.05,.75,1.4,.01,blk,[6.45+s*.78,.37,-6.6]);
+ for(const s of[-1,1]){S0.box(.62,.52,.72,.02,blk,[s*7.95,.26,-6.5]);S0.box(.1,2.1,.13,.02,blk,[s*7.95,1.6,-6.55]);for(let i=0;i<9;i++)S0.box(.075,.19,.01,.004,[.07,.07,.08,0],[s*7.95,.72+i*.215,-6.48])}
+ // кулисы: прямая штора с каждой стороны
+ const W0=new Geo(),vel=[.2,.01,.03,0];for(const s of[-1,1]){const xa=s*WX,xb=s*(WX+3.35),z=-WY;W0.grid(150,6,(u,v)=>{const x=s>0?mix(xa,xb,u):mix(xb,xa,u),f=(x-xa)*s*11.5+.5*Math.sin(x*5),d=.055+.03*(1-v);return[[x,mix(.03,2.62,v),z+d*Math.sin(f)],nrm([-d*11.5*Math.cos(f),.02,1])]},vel);
+  W0.box(Math.abs(xb-xa)+.16,.06,.06,.02,stl,[(xa+xb)/2,2.68,z]);for(const x of[xa-s*.05,xb+s*.05]){W0.box(.06,2.7,.06,.02,stl,[x,1.35,z-.05]);W0.box(.5,.03,.6,.01,blk,[x,.02,z-.1])}}
+ wings=W0.done();
  for(const x of[-5.6,-4.7,4.7,5.6]){S0.box(.34,.12,.3,.03,blk,[x,.78,-8.9]);S0.box(.2,.3,.16,.05,blk,[x,1.02,-8.9]);S0.lathe([[0,-.1],[.1,-.1],[.1,.1],[0,.12]],16,[.5,.6,1,1.2],[x,1.05,-8.82])}
  for(const[x,h,c]of[[-6,1.5,[.9,.3,.02,0]],[6,1.3,[.02,.28,.62,0]]]){S0.lathe([[.25,0],[.27,.04],[.2,.08],[.03,.12],[.03,h]],16,stl,[x,.72,-7.75]);S0.ball(.2,.24,.2,c,[x,.72+h+.2,-7.75])}
  // фермы со светом

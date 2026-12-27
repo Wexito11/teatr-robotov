@@ -43,11 +43,11 @@ function gait(k,t,leg){const{F,h}=gaitOf(k,leg),x=cl(t/h,0,F.length-1.01),i=x|0,
  const fz=tr>1e-4?(vx*Math.cos(a)+vy*Math.sin(a))/v:0,fx=tr>1e-4?(-vx*Math.sin(a)+vy*Math.cos(a))/v:0;return{f,w:ss(v,.02,.22),v,fz,fx,st:leg*(.75+.75*cl(v/.9))}}
 const foot=(g,ph)=>{const D=.6,u=((g.f+ph)%1+1)%1,A=D*g.st;return u<D?[A*(.5-u/D),0]:[A*(-.5+ss((u-D)/(1-D))),Math.sin((u-D)/(1-D)*Math.PI)]};
 
-function rigMan(id,p,g,m){
+function rigMan(id,p,g,m){if(p.mx)m=T(m,p.mx,0,0);
  const R=RM[BOT[id][1]],q={},cq=(c,v)=>{const i=R.ix[c];if(i===undefined)return 0;const l=R.links[i];return q[c]=cl(v,l.lo,l.hi)},S=R.leg/.83;
  let tw=p.tw,pit=p.pit;if(R.ix.hdy===undefined)tw+=p.hy*.45;if(R.ix.hdp===undefined)pit+=p.hx*.22;
  cq('hdy',p.hy);cq('hdp',p.hx);cq('wy',tw);const pr=pit-cq('wp',pit),rr=(p.rol-cq('wr',p.rol))*.7,sw=Math.asin(cl(p.sx*S/R.leg+p.rol*.25,-.24,.24)),of=[];
- for(const s of[1,-1]){const X=s>0?'L':'R',l=s>0?p.lL:p.lR,k=s>0?p.kL:p.kR,c=.24*Math.max(0,pit);let A=l+c,B=l-k+c,ph=s*.03-sw;
+ for(const s of[1,-1]){const X=s>0?'L':'R',l=s>0?p.lL:p.lR,k=s>0?p.kL:p.kR,c=.24*Math.max(0,pit);let A=l+c,B=l-k+c,ph=s*(.03+p.spr)-sw;
   const[of0,li]=foot(g,s>0?0:.5);of.push([of0*g.fx*g.w,of0*g.fz*g.w]);
   if(g.w>.001){const z=of0*g.fz,y=R.leg*.955-li*.075*R.leg,d=Math.min(Math.hypot(z,y),R.leg*.998),A2=Math.atan2(z,y)+Math.acos(cl((R.th**2+d*d-R.sh**2)/(2*R.th*d),-1,1)),kn=Math.PI-Math.acos(cl((R.th**2+R.sh**2-d*d)/(2*R.th*R.sh),-1,1));A=mix(A,A2,g.w);B=mix(B,A2-kn,g.w);ph+=Math.atan2(of0*g.fx,R.leg)*g.w}
   const hp=cq('hp'+X,R.at-A-pr);cq('kn'+X,R.as-hp-pr-B);cq('hr'+X,ph-rr);
@@ -56,8 +56,10 @@ function rigMan(id,p,g,m){
  const G=fk(R,q,RZ(RX(I(),pr),rr),1);
  // ставим опорную стопу на пол и на её место
  const F=R.ft.map((f,i)=>{let y=9,x=0,z=0;for(const c of f.p){const v=vec(G[f.i],c);y=Math.min(y,v[1]);x+=v[0]/4;z+=v[2]/4}return{y,x:x-f.x-of[i][0],z:z-f.z-of[i][1]}}),mn=Math.min(F[0].y,F[1].y);let W=0,dx=0,dz=0;for(const f of F){const w=Math.exp(-(f.y-mn)/.008);W+=w;dx-=w*f.x;dz-=w*f.z}
- const b=T(m,dx/W,p.up*S-mn,dz/W);return{R,q,G:G.map(x=>mul(b,x)),foot:F.map(f=>[f.y-mn])}}
-function rigDog(id,p,g,m){
+ // в полёте корпус идёт по параболе от высоты толчка, а ноги свободны
+ const y0=p.up*S-mn,y=p.fly>1e-6?Math.max(y0,rigMan(id,{...p,mx:0,fly:0,up:0,spr:0,lL:TE,kL:2*TE,lR:TE,kR:2*TE},g,I()).G[0][13]+p.fly*Math.min(1,S*1.15)):y0;
+ const b=T(m,dx/W,y,dz/W);return{R,q,G:G.map(x=>mul(b,x)),foot:F.map(f=>[f.y+y])}}
+function rigDog(id,p,g,m){if(p.mx)m=T(m,p.mx,0,0);
  const R=RM.go2,q={},L1=.213,h=.31*cl(p.h,.4,1.12),k=ss(-p.p4,.28,.6),hz=.1934,hx=.0465,d=.0955;
  const pit=p.p4,rh=mix(h+hz*Math.sin(-pit)*0,.3,k),cy=mix(h,rh+hz*Math.sin(-pit),k)+p.up*(1-k),cz=mix(0,-hz+hz*Math.cos(pit),k);
  const body=RZ(RX(T(I(),p.sx*.35,cy,cz),pit),p.rol*.7);

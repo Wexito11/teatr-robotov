@@ -6,7 +6,7 @@
 
 [![Проверка](https://github.com/Wexito11/teatr-robotov/actions/workflows/proverka.yml/badge.svg)](https://github.com/Wexito11/teatr-robotov/actions/workflows/proverka.yml)
 
-![Шесть роботов танцуют в «Теремке»](docs/img/tanec.gif)
+![Шесть роботов прыгают звёздочкой в финале «Щелкунчика»](docs/img/pryzhki.gif)
 
 </div>
 
@@ -17,7 +17,7 @@
 
 | «Теремок» | «Щелкунчик» |
 | :---: | :---: |
-| ![Хоровод в «Теремке»](docs/img/teremok.jpg) | ![Страна сладостей в «Щелкунчике»](docs/img/shchelkunchik.jpg) |
+| ![Медведь выглядывает из-за шторы, а остальные его не видят](docs/img/teremok.jpg) | ![Страна сладостей в «Щелкунчике»](docs/img/shchelkunchik.jpg) |
 | Сказка о том, что большой не обижает, а кто сломал, тот чинит | Маша, Щелкунчик и Мышиный король, который под конец просится на праздник |
 
 ## Попробовать
@@ -37,21 +37,21 @@ python3 director.py                   # выбрать роботов и пол�
 
 | | Робот | Движений | Обучение | Запуск на роботе |
 | :---: | --- | :---: | --- | --- |
-| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 47 | Идёт первое | Есть программа, ещё не пробовали |
-| <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 47 | В симуляции выдержал все 47 | Есть программа, ещё не пробовали |
-| <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 47 | Не начато | |
-| <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 47 | Не начато | |
-| <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 47 | Не начато | |
-| <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 47 | Не начато | |
-| <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 47 | Не начато | |
-| <img src="docs/img/robot_go2.jpg" width="70" alt="Unitree Go2"> | **Unitree Go2** ×3 | 34 | Не начато | |
+| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | Идёт первое, пока без прыжков | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 71 | В симуляции выдержал первые 47, прыжки впереди | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 71 | Готово к запуску | |
+| <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 71 | Готово к запуску | |
+| <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 71 | Не начато | |
+| <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 71 | Не начато | |
+| <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 71 | Не начато | |
+| <img src="docs/img/robot_go2.jpg" width="70" alt="Unitree Go2"> | **Unitree Go2** ×3 | 53 | Не начато | |
 
 ## Инструкции
 
 | О чём | Где |
 | --- | --- |
 | Состав, роли, план по секундам, эмоции на экране X2 | [docs/spektakl.md](docs/spektakl.md) |
-| Обучение X2 и G1 на сервере с видеокартой | [docs/obuchenie.md](docs/obuchenie.md) |
+| Обучение X2, G1, R1 и H2 на сервере с видеокартой | [docs/obuchenie.md](docs/obuchenie.md) |
 | Запуск на настоящем роботе | [docs/na_robote.md](docs/na_robote.md) |
 | Движения: просмотр и формат файлов | [docs/dvizheniya.md](docs/dvizheniya.md) |
 
@@ -72,7 +72,7 @@ motions/         движения в суставах каждого робот�
 models/          упрощённые модели для просмотра
 posmotret.sh     просмотр в MuJoCo
 yandex.sh        сервер в Yandex Cloud: создать, учить, скачать, удалить
-oblako.sh, x2/   само обучение, работает на сервере
+oblako.sh        само обучение, работает на сервере; x2/ и unitree/: его части для разных роботов
 get_robots.sh    официальные модели и SDK всех роботов, около 6 ГБ
 tests/           проверка, которая запускается при каждом изменении
 ```

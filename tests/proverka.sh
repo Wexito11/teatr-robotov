@@ -9,7 +9,7 @@ shag "Скрипты без синтаксических ошибок"
 for f in *.sh tests/*.sh; do bash -n "$f"; echo "  $f"; done
 python3 - <<'PY'
 import ast, glob
-for f in sorted(glob.glob("*.py") + glob.glob("x2/*.py") + glob.glob("spektakl3d/*.py")):
+for f in sorted(glob.glob("*.py") + glob.glob("x2/*.py") + glob.glob("unitree/*.py") + glob.glob("spektakl3d/*.py")):
     ast.parse(open(f, encoding="utf-8").read(), f)
     print(" ", f)
 PY
