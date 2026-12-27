@@ -1,0 +1,22 @@
+# окружения и кэш
+.venv/
+__pycache__/
+
+# результаты обучения: большие файлы, хранить в Releases или на диске
+rezultat_*
+*.pt
+*.onnx
+*.npz
+*.mp4
+
+# журналы и всё личное
+yandex_log.txt
+*.log
+*.pem
+*.key
+.env
+
+# архивы комплекта, планы и ключи
+*.zip
+plan*.json
+klyuch*

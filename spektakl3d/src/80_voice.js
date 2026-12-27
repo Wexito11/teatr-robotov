@@ -1,0 +1,10 @@
+/* ---------- голоса: русский голос устройства, иначе синтезированный голос робота ---------- */
+let voice=true,said=null,synth=null;try{synth=window.speechSynthesis||null;synth?.getVoices()}catch(e){synth=null}
+const PIT={[M]:[1.7,1.05,520],[N]:[1.05,1,240],[K]:[.25,.88,110],[D]:[.6,.92,160],[R]:[2,1.2,760],[ALL]:[1.2,1,300],[TX]:[.95,.95,200],[MY]:[1.8,1.08,600],[LY]:[1.25,1,330],[ZA]:[1.55,1.15,460],[LI]:[1.4,1,400],[VO]:[.7,1,170],[BE]:[.2,.85,95]};
+function hush(){said=null;try{synth?.cancel()}catch(e){}if(vbus){vbus.gain.setTargetAtTime(0,ac.currentTime,.03);vbus=null}}
+let vbus=null;
+function beep(l,d){if(!ac)return;vbus=ac.createGain();vbus.gain.value=.5;vbus.connect(ac.destination);const f0=PIT[l[1]][2],syl=l[2].match(/[аеёиоуыэюя]/gi)||[],n=syl.length,w0=ac.currentTime+.05,st=Math.min(.21,(d-.5)/Math.max(n,1));syl.forEach((c,i)=>{const w=w0+i*st,o=ac.createOscillator(),q=ac.createGain(),b1=ac.createBiquadFilter(),k='аеёиоуыэюя'.indexOf(c.toLowerCase());o.type='sawtooth';o.frequency.setValueAtTime(f0*(1+.13*Math.sin(i*2.1)+(i>n-3&&/[?!]/.test(l[2])?.25:0)),w);o.frequency.linearRampToValueAtTime(f0*(1+.1*Math.sin(i*1.3+1)),w+st);b1.type='bandpass';b1.Q.value=3;b1.frequency.value=[850,560,600,340,520,360,420,600,420,800][k]*1.5;q.gain.setValueAtTime(0,w);q.gain.linearRampToValueAtTime(.55,w+.02);q.gain.setValueAtTime(.55,w+st*.6);q.gain.linearRampToValueAtTime(0,w+st*.92);o.connect(b1);b1.connect(q);q.connect(vbus);o.start(w);o.stop(w+st)})}
+function speak(l){if(!voice)return;const s=SC[scene(t)],d=ldur(s,s.l.indexOf(l));let v=null;try{v=synth?.getVoices().find(x=>/^ru/i.test(x.lang))}catch(e){}
+ if(!v){beep(l,d);return}const u=new SpeechSynthesisUtterance(l[2]);u.voice=v;u.lang='ru-RU';[u.pitch,u.rate]=PIT[l[1]];let ok=false;u.onstart=()=>ok=true;synth.cancel();synth.speak(u);setTimeout(()=>{if(!ok&&said===l&&playing){try{synth.cancel()}catch(e){}beep(l,d)}},900)}
+function voices(){const l=lineAt(t);if(l!==said){if(l&&playing&&t-SC[scene(t)].t-l[0]<.6){said=l;speak(l)}else if(!l)said=null}}
+

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Театр роботов: «Теремок» и «Щелкунчик»</title>
+<meta name="claude:search" content="Трёхмерный театр роботов: два спектакля на выбор, «Теремок» и «Щелкунчик». Играют настоящие 3D-модели Unitree G1, H2, R1, Go2, AgiBot X2, EngineAI T800, Noetix Bumi и Booster T1 с реальными суставами и пределами. Зритель выбирает от 3 до 6 роботов, гуманоидов и собак отдельно, роли распределяются сами. Зал с колоннами, сцена с экраном, музыка, реплики и субтитры на русском, танцы, хоровод, вопрос детям. Есть шкала времени, список реплик и разметка сцены.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Yeseva+One&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#6b0e26;--deep:#470717;--ink:#fff3e8;--soft:#f3c9c4;--gold:#ffd45c;--ice:#bfe6ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Yeseva One",Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:relative;height:clamp(300px,min(66vh,78vw),780px);background:#0b0408;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#gl:active{cursor:grabbing}
+#tags b{position:absolute;left:0;top:0;font-weight:500;font-size:13px;line-height:1.2;padding:3px 8px;border-radius:4px;background:#170409c9;color:#fff;white-space:nowrap;pointer-events:none;will-change:transform}
+#tags i{font-style:normal;color:var(--ice)}
+#tags .on{background:var(--gold);color:#3b0613}#tags .on i{color:#7a1530}
+@media(max-width:560px){#tags i{display:none}#tags b{padding:2px 6px}}
+#sub{position:absolute;inset:auto 0 14px;text-align:center;padding-inline:16px;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px #000}
+#sub p:first-child{font-size:clamp(17px,2.1vw,24px);font-weight:500}
+#go{position:absolute;inset:auto 0 16px;margin:auto;width:max-content;height:60px;padding:0 30px;border-radius:30px;background:var(--gold);color:#3b0613;font-size:19px;font-weight:600;box-shadow:0 6px 30px #000a}
+#cam{position:absolute;top:10px;right:10px;display:flex;gap:4px;background:#170409b8;border-radius:24px;padding:2px}
+#cam button{padding:0 13px;border-radius:22px;font-size:14px}
+#cam [aria-pressed=true]{background:var(--ink);color:#3b0613}
+</style>
+<main>
+<style>
+#pl{display:flex;gap:6px;padding-block:10px;align-items:center}
+#pl button{padding:0 20px;border-radius:22px;font:400 20px/1 "Yeseva One",Georgia,serif}
+#pl [aria-pressed=true]{background:var(--ink);color:#3b0613}
+#load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;background:#12070b;font-size:18px;z-index:2}
+</style>
+<div class="w" id="pl" role="group" aria-label="Спектакль"><button aria-pressed="true">Теремок</button><button aria-pressed="false">Щелкунчик</button></div>
+<div id="stage">
+  <div id="load" role="status">Загружаем модели роботов…</div>
+  <canvas id="gl" aria-label="Трёхмерная сцена, на которой роботы играют спектакль. Потяните, чтобы повернуть вид."></canvas>
+  <div id="tags"></div>
+  <div id="cam" role="group" aria-label="Камера"></div>
+  <div id="sub" aria-live="off"><p></p></div>
+  <button id="go">Смотреть спектакль</button>
+</div>
+
+<style>
+#bar{background:var(--deep);padding-block:10px 14px}
+#bar .r{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#play{width:52px;height:52px;border-radius:50%;background:var(--gold);color:#3b0613;display:grid;place-items:center;flex:none}
+#play svg{width:22px;height:22px;fill:currentColor}
+#seek{flex:1 1 180px;height:44px;margin:0;accent-color:var(--gold);cursor:pointer}
+#clock{font-variant-numeric:tabular-nums;font-size:15px;color:var(--soft)}
+.tg{padding:0 14px;border-radius:22px;border:1px solid #ffffff55;font-size:15px}
+.tg[aria-pressed=true]{background:var(--ice);color:#2b0710;border-color:var(--ice)}
+#sc{display:flex;gap:4px;overflow-x:auto;margin-top:10px;padding:3px}
+#sc button{flex:1 0 auto;padding:6px 12px;font-size:15px;text-align:left;border-radius:4px;background:#ffffff14}
+#sc [aria-current=true]{background:var(--ink);color:#3b0613}
+</style>
+<div id="bar"><div class="w">
+  <div class="r">
+    <button id="play" aria-label="Воспроизвести"></button>
+    <input id="seek" type="range" min="0" max="198" step="0.1" aria-label="Момент спектакля">
+    <span id="clock"></span>
+    <button class="tg" id="snd" aria-pressed="true">Музыка</button>
+    <button class="tg" id="vo" aria-pressed="true">Голоса</button>
+    <button class="tg" id="mk" aria-pressed="false">Метки и зоны</button>
+  </div>
+  <div id="sc" role="group" aria-label="Сцены"></div>
+</div></div>
+
+<style>
+#cast{padding-block:26px 34px}
+#cast .top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+#cast h1{font-size:clamp(30px,4vw,44px)}
+#cast .top p{color:var(--soft);max-width:60ch;margin-top:6px}
+#pre{display:flex;flex-wrap:wrap;gap:8px}
+#pre button{padding:0 16px;border-radius:22px;background:var(--gold);color:#3b0613;font-weight:500;font-size:15px}
+.gr{font:600 17px/1.3 inherit;font-family:inherit;margin:22px 0 -6px}.gr span{font-weight:400;color:var(--soft);margin-left:6px}
+.bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-top:18px}
+.bots button{display:grid;grid-template-columns:66px 1fr;gap:12px;align-items:center;text-align:left;padding:8px;border-radius:6px;background:var(--deep);min-height:116px;line-height:1.25}
+.bots img{width:66px;height:100px;border-radius:4px;display:block;background:#44101c}
+.bots span{align-self:center;font-weight:500}
+.bots small{display:block;overflow-wrap:anywhere;font-size:14px;font-weight:400;color:var(--soft)}
+.bots [aria-pressed=true]{background:var(--ink);color:#3b0613}
+.bots [aria-pressed=true] small{color:#8c1231}
+#msg{min-height:1.5em;margin-top:10px;color:var(--gold);font-weight:500}
+</style>
+<section id="cast"><div class="w">
+  <div class="top"><div><h1>Кто сегодня играет?</h1>
+  <p>Выберите от 3 до 6 роботов, гуманоидов и собак отдельно. Роли распределятся сами, и спектакль сразу изменится.</p></div>
+  <div id="pre"></div></div>
+  <h2 class="gr">Гуманоиды <span id="nh"></span></h2><div class="bots" id="bots"></div>
+  <h2 class="gr">Собаки <span id="nd"></span></h2><div class="bots" id="dogs"></div>
+  <p id="msg" role="status"></p>
+</div></section>
+
+<style>
+#now{background:var(--ink);color:#2f0a13;padding-block:30px 40px}
+#now h2{font-size:clamp(24px,3vw,32px)}
+#now .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px 28px;margin-top:16px}
+#now b{display:block;font-size:18px;font-weight:600}
+#now .g span{display:block;color:#7d2338;font-size:15px}
+#now h3{margin:28px 0 8px;font-size:18px;font-weight:600}
+#gl2{display:grid;gap:4px}
+#gl2 button{display:grid;grid-template-columns:170px 1fr;gap:4px 18px;align-items:baseline;text-align:left;padding:9px 12px;border-radius:5px;background:#f8dfd3}
+#gl2 button:hover{background:#f3cfc0}#gl2 b{font-size:16px}#gl2 span{font-size:17px}
+@media(max-width:700px){#gl2 button{grid-template-columns:1fr}}
+#now .n{margin-top:24px;padding-top:16px;border-top:1px solid #d9b9ae;max-width:75ch;font-size:15px}
+</style>
+<section id="now"><div class="w">
+  <h2 id="nt"></h2><div class="g" id="nl"></div>
+  <h3>Реплики сцены</h3><div id="gl2"></div>
+  <p class="n"><span id="tm"></span> Роботы собраны из официальных 3D-моделей производителей, суставы двигаются в пределах из этих моделей. Цвета G1 и X2 подобраны по фото, у остальных они приблизительные; Booster показан как T1. Зал условный, место для игры принято 10 × 7 м. Движения показывают замысел: перед запуском на роботе их нужно обучить и проверить в симуляции. Реплики читает голос браузера, позже его заменит запись.</p>
+</div></section>
+</main>
+
