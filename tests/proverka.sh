@@ -9,7 +9,7 @@ shag "Скрипты без синтаксических ошибок"
 for f in *.sh tests/*.sh; do bash -n "$f"; echo "  $f"; done
 python3 - <<'PY'
 import ast, glob
-for f in sorted(glob.glob("*.py") + glob.glob("x2/*.py") + glob.glob("unitree/*.py") + glob.glob("spektakl3d/*.py")):
+for f in sorted(glob.glob("*.py") + glob.glob("x2/*.py") + glob.glob("blink/*.py") + glob.glob("spektakl3d/*.py")):
     ast.parse(open(f, encoding="utf-8").read(), f)
     print(" ", f)
 PY
@@ -35,6 +35,19 @@ for d in sorted(glob.glob("motions/csv/*")):
                 print("  неверное число столбцов:", f); bad += 1
     print(f"  {r}: {len(files)} движений, столбцов {n}")
 sys.exit(bad > 0)
+PY
+
+shag "Модели T800, Booster и Bumi для обучения"
+PYTHONPATH=blink python3 - <<'PY'
+import re, drugie
+for r, f in drugie.FAYLY.items():
+    xml, imena = drugie.model(f"models/{f}.xml", r)
+    stolbtsy = open(f"motions/joints/{f}.txt").read().split()
+    assert sorted(imena.values()) == sorted(stolbtsy), f"{r}: суставы модели и движений не совпадают"
+    levye = [n for n in imena if n.startswith("left_")]
+    assert all(n.replace("left_", "right_") in imena for n in levye), f"{r}: нет пары у левого сустава"
+    assert len(re.findall(r'name="(?:left|right)_ankle_roll\d_collision"', xml)) >= 2, f"{r}: нет подошв"
+    print(f"  {r}: суставов {len(imena)}, форм столкновений {xml.count('_collision')}")
 PY
 
 shag "Страница совпадает с исходниками"

@@ -16,7 +16,26 @@ const hops=(p,t,{N,f,s,w=.6,d=.98,l=.9,tp=.2,tl=.17})=>{const P=tp+f+tl+s,n=Math
  squat(p,c);p.fly=h;if(dogUp)p.up=h;return{x,n,u,c,air}};
 const tuck=(p,k)=>{p.lL+=.6*k;p.lR+=.6*k;p.kL+=1.05*k;p.kR+=1.05*k;p.q=[k,k,.7*k,.7*k]};
 const SIDE=[0,1,-1,1];
+// взгляд дёргается в стороны и замирает
+const dart=(t,p,a)=>{const n=Math.floor(t/p),h=k=>a*[.2,-1,.6,-.3,1,-.7,.1,.8][((k%8)+8)%8];return mix(h(n-1),h(n),ss((t/p-n)*3.2))};
+const peekP=(p,t,s)=>{const k=ss(t,0,.5),w=O(t,1.9);p.sx=s*.2*k;p.rol=-s*(.22+.03*w)*k;p.pit=.1*k;p.hx=-.05*k;p.hy=.3*O(t,2.6)*k;p.lL=p.lR=.08+.14*k;p.kL=p.kR=.16+.28*k;const a=mix(.05,1.05,k),o=mix(.14,.45,k),e=mix(.3,1.85+.12*w,k);if(s>0){p.aL=a;p.oL=o;p.eL=e;p.aR=.35*k;p.eR=.3+.6*k}else{p.aR=a;p.oR=o;p.eR=e;p.aL=.35*k;p.eL=.3+.6*k}p.h=1-.15*k;p.p4=-.12*k};
 const MV={
+ peek_left(p,t){peekP(p,t,1)},peek_right(p,t){peekP(p,t,-1)},
+ wave_kids(p,t){const k=ss(t,0,.4),w=O(t,.75);p.oR=mix(.14,2.25+.12*w,k);p.aR=.25*k;p.eR=mix(.3,.45+.4*w,k);p.aL=.25;p.oL=.3;p.eL=.7+.2*O(t,1.5);p.tw=.22*O(t,4.4)*k;p.hy=.35*O(t,4.4)*k;p.rol=.05*O(t,1.5);p.h=1+.05*O(t,.75);p.p4=-.3*k;p.q=[k*(.6+.4*w),0,0,0]},
+ pose_star(p,t){const k=ss(t,0,.3),c=.5+.5*O(t,1.6);p.aR=mix(.05,2.65,k);p.oR=mix(.14,.4,k);p.eR=mix(.3,.2+.25*c,k);p.aL=-.2*k;p.oL=mix(.14,.75,k);p.eL=mix(.3,1.75,k);p.lL=.08+.24*k;p.kL=.16+.2*k;p.tw=.22*k;p.pit=-.08*k;p.hx=-.12*k;p.hy=.25*O(t,2.4);p.sx=-.05*k;p.h=1.05;p.p4=-.4*k;p.q=[.9*k,.2*k,0,0]},
+ proud(p,t){const s=O(t,3.4),c=.5+.5*O(t,2.6);p.aL=-.15;p.oL=.7;p.eL=1.7;p.aR=.3+.35*c;p.oR=.3+.15*s;p.eR=.7+.5*c;p.pit=-.05;p.hx=-.1;p.hy=.4*O(t,4.6);p.rol=.05*s;p.sx=.05*s;p.tw=.1*O(t,4.6);p.lL=.12+.14*pos(s);p.kL=.24+.2*pos(s);p.lR=.12+.14*pos(-s);p.kR=.24+.2*pos(-s);p.h=1+.04*c;p.p4=-.08},
+ nervous(p,t){const s=O(t,.9);p.aL=.85+.08*s;p.aR=.85-.08*s;p.oL=p.oR=.12;p.eL=p.eR=1.95;p.hy=dart(t,.85,.7);p.tw=.12*dart(t,.85,1);p.pit=.08;p.rol=.04*s;p.sx=.05*s;p.lL=.15+.22*pos(s);p.kL=.3+.4*pos(s);p.lR=.15+.22*pos(-s);p.kR=.3+.4*pos(-s);p.h=.9+.04*s;p.p4=.05},
+ walk_tiny(p,t){const s=O(t,.62);p.aL=.45+.35*s;p.aR=.45-.35*s;p.oL=p.oR=.35;p.eL=p.eR=1.35;p.tw=.14*s;p.rol=.05*s;p.hy=.3*O(t,2.1);p.h=1+.04*Math.abs(s);p.p4=.05*s},
+ walk_proud(p,t){const s=O(t,1.15);p.aL=.05+.55*s;p.aR=.05-.55*s;p.oL=p.oR=.3;p.eL=p.eR=.5;p.pit=-.07;p.hx=-.13;p.hy=.3*O(t,3.1);p.tw=.14*s;p.rol=.06*s;p.h=1.05;p.p4=-.08+.04*s},
+ walk_nervous(p,t){const s=O(t,.7);p.aL=.8+.1*s;p.aR=.8-.1*s;p.oL=p.oR=.1;p.eL=p.eR=1.95;p.pit=.16;p.hy=dart(t,.7,.8);p.tw=.1*s;p.h=.85;p.p4=.06},
+ trot(p,t){const s=O(t,.5),c=Math.abs(s);p.aL=.9+.25*s;p.aR=.9-.25*s;p.oL=p.oR=.2;p.eL=p.eR=1.3;p.pit=.1;p.rol=.04*s;p.hy=.25*O(t,1.7);p.h=.95+.12*c;p.p4=.09*s;p.up=dogUp*.02*c},
+ flee(p,t){const k=ss(t,0,.25),s=O(t,.55);p.aL=mix(.05,2.45+.25*s,k);p.aR=mix(.05,2.45-.25*s,k);p.oL=p.oR=.14+.1*k;p.eL=p.eR=mix(.3,.6,k);p.pit=.12*k;p.hy=.25*O(t,1.1);p.tw=.1*s;p.h=.95+.08*Math.abs(s);p.p4=.08*s},
+ freeze(p,t){const k=ss(t,0,.18);p.aL=.55*k;p.aR=.75*k;p.oL=p.oR=.14+.35*k;p.eL=.3+.9*k;p.eR=.3+1.1*k;p.pit=-.08*k;p.hx=-.08*k;p.lL=.08+.1*k;p.kL=.16+.2*k;p.lR=.08+.04*k;p.kR=.16+.14*k;p.h=1-.08*k;p.p4=-.08*k},
+ scold(p,t){const k=ss(t,0,.35),w=O(t,.5);p.aR=mix(.05,1.35,k);p.oR=.16;p.eR=mix(.3,1.45+.35*w,k);p.aL=-.15*k;p.oL=mix(.14,.7,k);p.eL=mix(.3,1.7,k);p.pit=.09*k;p.hx=.06*w*k;p.tw=.1*k;p.rol=.03*w;p.h=1.03;p.p4=-.25*k;p.q=[k*(.6+.4*w),0,0,0]},
+ dance_oops(p,t){const d=ss(t,2,2.5)*(1-ss(t,4.2,4.6));MV.dance_spin(p,t);p.oL=mix(p.oL,.5,d);p.oR=mix(p.oR,.5,d);p.eL=mix(p.eL,1.5,d);p.eR=mix(p.eR,1.5,d);p.aL=mix(p.aL,.5,d);p.aR=mix(p.aR,.5,d);p.hy=d*dart(t,.6,.8);for(const i of['lL','lR'])p[i]=mix(p[i],.12,d);for(const i of['kL','kR'])p[i]=mix(p[i],.24,d)},
+ alone(p,t){const k=ss(t,0,1.6),s=O(t,4.2);p.hx=.55*k;p.pit=.27*k+.02*s;p.aL=p.aR=.02+.05*k;p.oL=p.oR=.12;p.eL=p.eR=.2;p.lL=p.lR=.1+.18*k;p.kL=p.kR=.2+.32*k;p.rol=.03*s;p.sx=.03*s;p.hy=.1*O(t,5.5);p.h=1-.28*k;p.p4=.12*k},
+ shy_big(p,t){const s=O(t,2.4);p.aL=.62+.08*s;p.aR=.62-.08*s;p.oL=p.oR=.02;p.eL=1.3+.15*s;p.eR=1.3-.15*s;p.hx=.22;p.hy=.2*s;p.tw=.12*s;p.rol=.06*s;p.sx=.06*s;p.lL=.12+.12*pos(s);p.kL=.24+.2*pos(s);p.lR=.12+.12*pos(-s);p.kR=.24+.2*pos(-s);p.h=.92;p.p4=.1},
+ carry(p,t){const s=O(t,.9);p.aL=p.aR=1.05+.04*s;p.oL=p.oR=.16;p.eL=p.eR=.75;p.pit=-.05;p.rol=.05*s;p.tw=.05*s;p.lL=p.lR=.16;p.kL=p.kR=.32;p.h=.95+.04*s;p.p4=.03*s},
  super_jump(p,t){const j=hops(p,t%2.4,{N:1,f:.38,s:0,w:.6}),up=ss(j.x,-.02,.42)*(1-ss(j.x,.62,1.2)),bk=ss(j.x,-.55,-.1)*(1-ss(j.x,-.04,.3));tuck(p,j.air**1.5);p.aL=p.aR=.1-.65*bk+2.5*up;p.oL=p.oR=.16+.12*up;p.eL=p.eR=.35+.3*bk-.2*up;p.hx=.12*j.c-.2*up;p.p4=-.3*j.air},
  star_jump(p,t){const j=hops(p,t,{N:3,f:.34,s:.25}),o=ss(j.x,.04,.36)*(1-ss(j.x,.42,.78)),c=j.c*(1-o);p.spr=.42*j.air;p.aL=p.aR=.15+.7*c;p.oL=p.oR=mix(.14,2,o);p.eL=p.eR=.15+.9*c;p.hx=-.15*o;p.q=[j.air,j.air,j.air,j.air]},
  jump_turn(p,t){const j=hops(p,t,{N:3,f:.38,s:.2}),k=ss(j.c,.1,.8)*(j.air?1:1);tuck(p,.4*j.air);const g=Math.max(k*.7,j.air);p.aL=p.aR=mix(.15,.95,g);p.oL=p.oR=mix(.3,.1,g);p.eL=p.eR=mix(.4,1.8,g);p.tw=.2*j.air},
@@ -81,8 +100,9 @@ const MV={
 const beat=(p,t,k)=>{const c=.5-.5*Math.cos(t/B*TAU);p.lL=p.lR=.1+.28*k*c;p.kL=p.kR=.2+.6*k*c};
 const dogBeat=(p,t)=>{const s=O(t,B*2);p.h=.93+.13*O(t,B);p.rol=.3*O(t,B*4);p.p4=.13*s;p.q=[.55*pos(s),.55*pos(-s),0,0]};
 let B=.5,dogUp=0;
-const spin=(m,u,t)=>m==='jump_turn'?TAU/3*[0,1,2].reduce((s,n)=>{const v=(t-.77-n*.95)/.44;return s+.5*cl(v)+.5*ss(v)},0):m==='dance_spin'?TAU*ss(t,.1,B*4-.1):m==='dance_fairy'?TAU*(ss(u,.2,.38)+ss(u,.62,.76)):0;
-const LOUD=/hidden|defeated|powered_off/,IDLE=/^(idle|look_around|offer_hand)$/;
+const spin=(m,u,t)=>m==='dance_oops'?Math.PI*(ss(t,2.9+1.5,5.8)-ss(t,.1,1.7)):m==='jump_turn'?TAU/3*[0,1,2].reduce((s,n)=>{const v=(t-.77-n*.95)/.44;return s+.5*cl(v)+.5*ss(v)},0):m==='dance_spin'?TAU*ss(t,.1,B*4-.1):m==='dance_fairy'?TAU*(ss(u,.2,.38)+ss(u,.62,.76)):0;
+const LOOK=/^(idle|proud|nervous|clap|cheer|look_around|shy_big|listen|scared|carry|sorry)$/;
+const LOUD=/hidden|defeated|powered_off/,IDLE=/^(idle|look_around|offer_hand|proud|nervous|clap|cheer)$/;
 const SEQ={};
 function seqOf(role){if(SEQ[role])return SEQ[role];const a=[];SC.forEach((s,i)=>{let q=(s.m[role]||[[0,PL_.off(role,i)]]).map(x=>x.slice());
   s.l.forEach((l,j)=>{if(l[1]!==role&&!(l[1]===ALL&&PL_===TER))return;const e=l[0]+ldur(s,j);let c=0;while(c<q.length-1&&q[c+1][0]<=l[0]+.05)c++;const n=q[c][1];if(!IDLE.test(n))return;const nx=q[c+1]?.[0]??s.d;q.splice(c+1,0,[l[0],'talk']);if(nx>e+.5)q.splice(c+2,0,[e,n]);if(q[c][0]>=l[0]-.05)q.splice(c,1)});
@@ -93,4 +113,6 @@ function evalMove(q,t,role,x,dg){const p=POSE();B=q[3];dogUp=dg?1:0;const d=q[1]
 function poseAt(id,t){const role=roles[id],k=slots[id],dg=dog(id);
  const[a,i]=step(role,t),x=at(k,t)[0],lt=t-a[i][0];let p=evalMove(a[i],t,role,x,dg);
  if(i&&lt<.5)p=lerpP(evalMove(a[i-1],Math.min(t,a[i-1][1]+.45),role,x,dg),p,ss(lt/.5));
- B=a[i][3];p.turn=spin(a[i][2],cl(lt/(a[i][1]-a[i][0])),lt);return p}
+ B=a[i][3];p.turn=spin(a[i][2],cl(lt/(a[i][1]-a[i][0])),lt);
+ // все поворачивают голову к тому, кто говорит
+ const l=lineAt(t);if(l&&l[1]!==role&&LOOK.test(a[i][2])){const s=SC[scene(t)],o=Object.keys(roles).find(q=>roles[q]===l[1]);if(o){const b=t-s.t-l[0],e=ldur(s,s.l.indexOf(l))-b,w=ss(b/.45)*ss(e/.45),A=at(k,t),Z=at(slots[o],t);let d=((Math.atan2(Z[1]-A[1],Z[0]-A[0])/D2R-A[2]+540)%360+360)%360-180;d=cl(d*D2R,-1.05,1.05);p.hy=mix(p.hy,d*.85,w);p.tw=mix(p.tw,d*.3,w*.8)}}return p}

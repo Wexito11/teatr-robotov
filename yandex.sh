@@ -4,10 +4,9 @@
 #   bash yandex.sh poisk             # найти свободную видеокарту во всех зонах и создать сервер
 #   ZHDAT=3 bash yandex.sh poisk     # если свободных нет, повторять поиск 3 часа
 #   bash yandex.sh nastroit          # закончить настройку, если она прервалась
-#   CHASOV=4 VYKL=1 bash yandex.sh uchit x2   # учить AgiBot X2 четыре часа, потом выключить сервер
-#   CHASOV=4 VYKL=1 bash yandex.sh pusk x2    # то же без SSH, если сервер не отвечает на подключение
+#   VYKL=1 bash yandex.sh pusk ochered x2:4 vse:1 t800   # учить по очереди, потом выключить сервер. Подключаться к нему не нужно
 #   bash yandex.sh hod               # как идёт обучение, запущенное через pusk
-#   bash yandex.sh uchit vse         # Unitree G1, все движения. Другие команды и настройки как у oblako.sh
+#   CHASOV=4 VYKL=1 bash yandex.sh uchit x2   # то же через SSH, с терминалом сервера. Другие команды и настройки как у oblako.sh
 #   bash yandex.sh vojti             # открыть терминал сервера
 #   bash yandex.sh zabrat            # скачать результаты в эту папку
 #   bash yandex.sh stop              # остановить: платится только диск
@@ -45,7 +44,7 @@ cena() {  # cena <карта> <1 = прерываемая>: рублей в ча
 karta "${GPU:=t4i}"
 say() { printf '\n== %s\n' "$*"; }
 die() { echo "СТОП: $*" >&2; exit 1; }
-usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 da() { local a; read -rp "$1 [да/нет] " a || a=""; case "$a" in да|Да|ДА|д|y|Y|yes) return 0 ;; *) echo "Отменено."; return 1 ;; esac; }
 
 SET='DeadlineExceeded|Unavailable|deadline exceeded|connection re|no such host|i/o timeout|TLS handshake|network is unreachable'
@@ -329,20 +328,21 @@ nastroit() {  # комплект, драйвер, перезагрузка, пр
 }
 
 proverit_zadanie() {  # проверяет параметры обучения, настройки складывает в ZADANIE
-  local a v; ZADANIE=""; for a in "$@"; do [[ "$a" =~ ^[a-z0-9_]+$ ]] || die "непонятный параметр $a"; done
-  case "$1" in x2|vse|r1|h2|odno) ;; *) die "учить можно x2, vse, r1, h2 или odno, а не $1" ;; esac
+  local a v; ZADANIE=""; for a in "$@"; do [[ "$a" =~ ^[a-z0-9_]+(:[0-9.]+)?$ ]] || die "непонятный параметр $a"; done
+  case "$1" in x2|vse|r1|h2|t800|t1|bumi|odno|ochered) ;; *) die "учить можно x2, vse, r1, h2, t800, t1, bumi, odno или ochered, а не $1" ;; esac
   [[ "${CHASOV:-1}" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "CHASOV — это число часов, например 4 или 0.5"
   for v in CHASOV VYKL ITER ENVS ZANOVO DOP ONNX; do [ -z "${!v:-}" ] || ZADANIE+="$v=$(printf %q "${!v}") "; done
 }
 uchit() {
-  [ $# -gt 0 ] || die "что учить: bash yandex.sh uchit x2, uchit vse, uchit r1, uchit h2 или uchit odno talk"
+  [ $# -gt 0 ] || die "что учить: bash yandex.sh uchit x2, uchit vse, uchit ochered x2 t800 или uchit odno talk"
   local cmd; proverit_zadanie "$@"; cmd="$ZADANIE"
   vhod; adres
   if ! drayver_rabotaet; then say "Сервер ещё не настроен, заканчиваю настройку"; nastroit; fi
-  if nadezhno "pgrep -f 'oblako[.]sh (x2|vse|odno|r1|h2|ochered)'" >/dev/null; then
+  if nadezhno "pgrep -f 'oblako[.]sh (x2|vse|odno|r1|h2|t800|t1|bumi|ochered)'" >/dev/null; then
     die "на сервере уже идёт обучение. Посмотреть: bash yandex.sh vojti"
   fi
   obnovit
+  if sklad && ssylki_dlya_servera 2>/dev/null | na "umask 077; cat >.teatr_sklad; rm -f .teatr_sklad_bylo"; then echo "Результаты сервер сам положит в хранилище."; fi
   echo "Обучение идёт на сервере. Когда оно начнётся, это окно можно просто закрыть. Вернуться: bash yandex.sh vojti"
   [ "${VYKL:-}" = 1 ] || echo "После обучения сервер останется включённым. Чтобы он выключился сам, запускайте с VYKL=1"
   sleep "${PAUZA:-3}"
@@ -358,11 +358,61 @@ WEBF="$HOME/.ssh/teatr_yandex_web"   # секретная часть ссылк�
 taina() { [ -s "$WEBF" ] || { mkdir -p "$HOME/.ssh"; (umask 077; od -An -N12 -tx1 /dev/urandom | tr -d ' \n' >"$WEBF"); }; cat "$WEBF"; }
 ekran() { yc_chitat compute instance get-serial-port-output "$NAME" 2>/dev/null | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true; }
 
-v_metadannye() {  # v_metadannye <команда>: сервер выполнит её при следующем включении и будет отдавать результаты по ссылке; номер задания в ZID
+# Хранилище Yandex: сервер кладёт туда результаты, компьютер забирает. Прямая связь между ними не нужна.
+SVEZHEE="spisok zhurnal x2 vse r1 h2 t800 t1 bumi odno prodolzhenie"   # что сервер может туда положить
+sklad() {  # закрытое хранилище этого каталога, имя в BUCKET. sklad sozdat: создать, если его ещё нет
+  local f; [ -z "${BUCKET:-}" ] || return 0
+  f=$(yc config get folder-id 2>/dev/null) || f=""; [ -n "$f" ] || return 1
+  if ! yc_chitat storage bucket get "teatr-$f" >/dev/null 2>&1; then
+    [ "${1:-}" = sozdat ] || return 1
+    echo "Чтобы забирать результаты без подключения к серверу, нужно закрытое хранилище в вашем облаке. До 1 ГБ в месяц бесплатно, предел ставлю 5 ГБ."
+    da "Создать его?" || return 1
+    yc storage bucket create "teatr-$f" --max-size 5368709120 >/dev/null || { echo "Хранилище не создалось, причина выше"; return 1; }
+  fi
+  BUCKET="teatr-$f"
+}
+ssylka() {  # ssylka <GET|PUT> <имя> <секунд>: временная ссылка на один файл хранилища
+  local o; o=$(yc_chitat storage s3 presign "s3://$BUCKET/$2" --expires-in "$3" --http-method "$1") || return 1
+  grep -oE 'https://[^[:space:]"]+' <<<"$o" | head -1
+}
+ssylki_dlya_servera() {  # по строке «имя ссылка»: по ним можно только записать эти файлы, срок 30 дней
+  local k u; for k in $SVEZHEE; do u=$(ssylka PUT "$k" 2592000) && [ -n "$u" ] || return 1; echo "$k $u"; done
+}
+iz_sklada() { local u; u=$(ssylka GET "$1" 3600) && [ -n "$u" ] && curl -sf -m 60 --retry 3 "$u"; }   # печатает небольшой файл
+so_sklada() {  # скачивает из хранилища то, чего ещё нет на компьютере, с докачкой
+  local k f n t u i spisok rc=0; spisok=$(iz_sklada spisok) || return 1
+  while read -r k f n t; do
+    [[ "$f" =~ ^rezultat_[A-Za-z0-9_]+[.]tar[.]gz$ && "$n" =~ ^[0-9]+$ && "$t" =~ ^[0-9]+$ ]] || continue
+    if [ "$k" = prodolzhenie ]; then [ "$(stat -c '%s %Y' "$KIT/$f" 2>/dev/null || true)" != "$n $t" ] || continue   # у этого файла имя всегда одно
+    else [ "$(stat -c %s "$KIT/$f" 2>/dev/null || echo 0)" != "$n" ] || continue; fi
+    echo "$f, $((n / 1048576 + 1)) МБ"
+    for i in 1 2 3 4 5 6; do
+      u=$(ssylka GET "$k" 3600) && curl -f -C - --connect-timeout 20 --progress-bar -o "$KIT/$f.chast" "$u" </dev/null || true
+      [ "$(stat -c %s "$KIT/$f.chast" 2>/dev/null || echo 0)" != "$n" ] || break
+      [ "$i" != 6 ] || { rm -f "$KIT/$f.chast"; echo "$f не скачался, повторите команду позже"; rc=2; continue 2; }
+      [ "$(stat -c %s "$KIT/$f.chast" 2>/dev/null || echo 0)" -lt "$n" ] || rm -f "$KIT/$f.chast"   # остаток от другого файла
+      sleep "${PAUZA:-5}"
+    done
+    touch -d "@$t" "$KIT/$f.chast"; mv "$KIT/$f.chast" "$KIT/$f"
+  done <<<"$spisok"
+  return "$rc"
+}
+
+repozitoriy() {  # откуда сервер возьмёт комплект с движениями
+  local u; u=$(git -C "$KIT" remote get-url origin 2>/dev/null | sed -E 's#^git@github\.com:#https://github.com/#; s#//[^/@]*@#//#') || u=""
+  case "$u" in https://github.com/*) echo "$u" ;; *) echo "https://github.com/Wexito11/teatr-robotov" ;; esac
+}
+
+v_metadannye() {  # v_metadannye <команда>: сервер выполнит её при следующем включении и отдаст результаты; номер задания в ZID
   local cmd="$1" w u id
-  w=$(mktemp -d); id=$(date +%s); mkdir -p "$w/z/x2"
-  cp "$KIT/oblako.sh" "$w/z/"; cp "$KIT"/x2/*.py "$w/z/x2/"
-  printf 'ID=%s\nTAINA=%s\nCMD=%q\n' "$id" "$(taina)" "$cmd" >"$w/z/zadanie.env"
+  w=$(mktemp -d); id=$(date +%s); mkdir -p "$w/z/x2" "$w/z/blink"
+  cp "$KIT/oblako.sh" "$w/z/"; cp "$KIT"/x2/*.py "$w/z/x2/"; cp "$KIT"/blink/*.py "$w/z/blink/"
+  printf 'ID=%s\nTAINA=%s\nREPO=%q\nCMD=%q\n' "$id" "$(taina)" "$(repozitoriy)" "$cmd" >"$w/z/zadanie.env"
+  if [ -n "${BUCKET:-}" ]; then
+    echo "Готовлю ссылки в хранилище"
+    iz_sklada spisok >/dev/null || echo "SBROS=1" >>"$w/z/zadanie.env"   # хранилище новое: сервер отправит всё заново
+    (umask 077; ssylki_dlya_servera >"$w/z/sklad") || { rm -f "$w/z/sklad"; BUCKET=""; echo "Хранилище не дало ссылок, причина выше. Результаты можно будет забрать только прямо с сервера"; }
+  fi
   cat >"$w/z/ustanovka.sh" <<'SH'
 #!/bin/bash
 # запускается при каждом включении сервера от имени root
@@ -392,17 +442,40 @@ SH
   cat >"$w/z/uchit.sh" <<'SH'
 #!/bin/bash
 . /opt/teatr/zadanie.env
-V="/opt/teatr/web/$TAINA"; J="$V/zhurnal.txt"; K=/home/yc-user/teatr_robotov; EKR="${EKR:-/dev/ttyS0}"
+D="${D:-/home/yc-user}"; K="$D/teatr_git"; R="$D/teatr_robotov"
+V="/opt/teatr/web/$TAINA"; J="$V/zhurnal.txt"; EKR="${EKR:-/dev/ttyS0}"
 na_ekran() { sed -u -E 's/^/TEATR /' >>"$EKR" 2>/dev/null || cat >/dev/null; }
+ot_yc() { runuser -u yc-user -- env HOME="$D" USER=yc-user PYTHONUNBUFFERED=1 KUDA="$R" ZHURNAL="$J" ZID="$ID" "$@"; }
 echo "$ID zadanie prinyato" | na_ekran
 [ ! -e "/opt/teatr/gotovo_$ID" ] || { echo "$ID uzhe vypolneno" | na_ekran; exit 0; }
 [ -e "$J.$ID" ] || { printf '\xef\xbb\xbf' >"$J"; : >"$J.$ID"; }   # отметка UTF-8, чтобы браузер показал русские буквы
-if [ -d "$K" ]; then
-  cp /opt/teatr/oblako.sh "$K/"; mkdir -p "$K/x2"; cp /opt/teatr/x2/*.py "$K/x2/"; chown -R yc-user: "$K/oblako.sh" "$K/x2"
-  runuser -u yc-user -- env HOME=/home/yc-user USER=yc-user PYTHONUNBUFFERED=1 bash -c "cd '$K' && $CMD" 2>&1 </dev/null | tee -a "$J" \
+mkdir -p "$R"; chown yc-user: "$R"
+if [ -s /opt/teatr/sklad ]; then
+  [ -z "${SBROS:-}" ] || rm -f "$D/.teatr_sklad_bylo"
+  cp /opt/teatr/sklad "$D/.teatr_sklad"; chown yc-user: "$D/.teatr_sklad"; chmod 600 "$D/.teatr_sklad"
+  u=$(sed -n 's/^zhurnal //p' /opt/teatr/sklad)
+  while sleep 120; do tail -c 400000 "$J" >/opt/teatr/zh; curl -s -m 60 -o /dev/null -T /opt/teatr/zh "$u"; done &   # хранилище не принимает файл без длины, поэтому через копию
+  zhurnal=$!
+fi
+if [ "$CMD" != : ]; then   # свежий комплект с движениями из GitHub, поверх него — скрипты с компьютера
+  command -v git >/dev/null || apt-get -o DPkg::Lock::Timeout=600 install -y -qq git >>"$J" 2>&1
+  for n in 1 2 3 4 5; do
+    if [ -d "$K/.git" ]; then ot_yc git -C "$K" fetch -q --depth 1 origin HEAD && ot_yc git -C "$K" reset -q --hard FETCH_HEAD && break
+    else rm -rf "$K"; ot_yc git clone -q --depth 1 "$REPO" "$K" && break; fi
+    sleep 10
+  done >>"$J" 2>&1
+fi
+[ -d "$K/motions" ] || K="$R"
+mkdir -p "$K/x2" "$K/blink"
+cp /opt/teatr/oblako.sh "$K/"; cp /opt/teatr/x2/*.py "$K/x2/"; cp /opt/teatr/blink/*.py "$K/blink/"; chown -R yc-user: "$K/oblako.sh" "$K/x2" "$K/blink"
+[ "$CMD" = : ] || ot_yc bash "$K/oblako.sh" otpravit 2>&1 | tee -a "$J" | na_ekran   # прошлые результаты можно забрать, не дожидаясь конца обучения
+if [ "$CMD" = : ] || [ -d "$K/motions" ]; then
+  ot_yc bash -c "cd '$K' && $CMD" 2>&1 </dev/null | tee -a "$J" \
     | grep --line-buffered -aE '^(== |it +[0-9]|СТОП|ВНИМАНИЕ|Готово)|return|rror' | na_ekran
-else echo "СТОП: на сервере нет папки teatr_robotov" | tee -a "$J" | na_ekran; fi
-for f in "$K"/rezultat_*; do [ -f "$f" ] && ln -f "$f" "$V/" && chmod a+r "$f"; done
+else echo "СТОП: комплект с движениями не скачался из $REPO" | tee -a "$J" | na_ekran; fi
+for f in "$R"/rezultat_*; do [ -f "$f" ] && ln -f "$f" "$V/" && chmod a+r "$f"; done
+[ -z "${zhurnal:-}" ] || kill "$zhurnal"
+ot_yc bash "$K/oblako.sh" otpravit 2>&1 | tee -a "$J" | na_ekran
 rm -f "$J.$ID"; : >"/opt/teatr/gotovo_$ID"
 echo "$ID konec" | na_ekran
 SH
@@ -416,11 +489,11 @@ prinyal() {  # ждёт, пока на экране сервера появит�
 }
 
 pusk() {
-  [ $# -gt 0 ] || die "что учить: bash yandex.sh pusk x2, pusk vse или pusk odno talk"
-  case "$1" in r1|h2) die "R1 и H2 так запустить нельзя, нужно подключение к серверу: bash yandex.sh uchit $1" ;; esac
+  [ $# -gt 0 ] || die "что учить: bash yandex.sh pusk x2, pusk ochered x2:4 vse:1 t800 или pusk odno talk"
   proverit_zadanie "$@"; vhod; est || die "сервера $NAME нет. Создать: bash yandex.sh poisk"
   echo "Сервер перезагрузится и начнёт учиться сам. Если на нём уже идёт обучение, оно прервётся."
   da "Запустить?" || return 0
+  sklad sozdat || echo "Без хранилища результаты придётся забирать прямо с сервера."
   say "Передаю задание серверу"; v_metadannye "$ZADANIE bash oblako.sh $*"
   est; if [ "$(pole status <<<"$J")" = RUNNING ]; then yc compute instance restart "$NAME" >/dev/null; est; else vklyuchit; fi
   IP=$(pole ip <<<"$J"); echo "Жду, пока сервер включится и примет задание, до 5 минут"
@@ -438,7 +511,11 @@ pusk() {
 hod() {
   vhod; est || die "сервера $NAME нет"
   local st; st=$(pole status <<<"$J"); echo "Состояние сервера: $st"
-  ekran | grep -a "TEATR " | sed 's/^.*TEATR //' | tail -25
+  if sklad && iz_sklada zhurnal >/tmp/teatr_zhurnal.$$ 2>/dev/null; then
+    say "Журнал, обновляется каждые две минуты"
+    tr '\r' '\n' </tmp/teatr_zhurnal.$$ | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' | grep -aE '^(== |it +[0-9]|СТОП|ВНИМАНИЕ)|точность|rror' | tail -20 || true
+  else ekran | grep -a "TEATR " | sed 's/^.*TEATR //' | tail -25 || true; fi
+  rm -f /tmp/teatr_zhurnal.$$
   if [ "$st" = RUNNING ]; then echo; echo "Журнал и результаты: http://$(pole ip <<<"$J")/$(taina)/"; fi
 }
 
@@ -454,16 +531,40 @@ po_ssylke() {  # скачивает результаты по HTTP; 1, если 
   done
 }
 
+itogi() {  # коротко, что внутри скачанных архивов: имена архивов по одному в строке на входе
+  python3 -c '
+import json, re, sys, tarfile
+for a in sys.stdin.read().split():
+    try:
+        with tarfile.open(sys.argv[1] + "/" + a) as t:
+            f = next((m for m in t if m.name.lstrip("./") == "proverka.txt"), None)
+            s = t.extractfile(f).read().decode("utf-8", "replace") if f else ""
+        r = re.search(r"\{\s*.norm_return.*?\n\}", s, re.S)
+        if r:
+            r = json.loads(r[0]); n = r["failed"]; o = r["norm_return"] * 100; kto = ": " + ", ".join(n) if n else ""
+            print(f"  {a}: точность {o:.0f} из 100, не удержал движений {len(n)}{kto}")
+        elif s: print(f"  {a}: " + "; ".join(s.splitlines()[:2]))
+        else: print(f"  {a}")
+    except (OSError, EOFError, ValueError, KeyError, tarfile.TarError): print(f"  {a}: файл повреждён, удалите его и повторите zabrat")
+' "$KIT"
+}
 arhivy() { (cd "$KIT" && stat -c '%n %s %Y' rezultat_*.tar.gz 2>/dev/null | sort) || true; }
-zabrat() {  # одно подключение на всё, с докачкой: некоторые сети обрывают второе подключение сразу после первого
-  local n rc=0 e bylo novye; command -v rsync >/dev/null || die "нет программы rsync. Установка: sudo apt install -y rsync"
-  vhod; est || die "сервера $NAME нет"
-  while [ "$(pole status <<<"$J")" = STOPPING ]; do echo "Сервер выключается, жду"; sleep "${PAUZA:-10}"; est; done
-  # выключенный сервер можно заранее попросить раздать результаты по ссылке: SSH для этого не нужен
-  if [ "$(pole status <<<"$J")" = STOPPED ]; then v_metadannye ":"; vklyuchit; echo "Жду, пока сервер включится, до 5 минут"; prinyal || echo "Сервер пока молчит, всё равно пробую"; sleep "${PAUZA:-5}"; fi
-  IP=$(pole ip <<<"$J"); [ -n "$IP" ] || die "у сервера нет публичного адреса"
-  bylo=$(arhivy); e=$(mktemp)
-  if ! po_ssylke; then for n in $(seq 15); do
+cherez_sklad() {  # просит сервер при включении отправить результаты в хранилище и ждёт их
+  local n; v_metadannye ":"; [ -n "${BUCKET:-}" ] || return 1
+  if [ "$(pole status <<<"$J")" = RUNNING ]; then yc compute instance restart "$NAME" >/dev/null; est; else vklyuchit; fi
+  echo "Жду, пока сервер включится и отправит результаты, обычно 3–5 минут"
+  for n in $(seq 60); do
+    ! iz_sklada spisok 2>/dev/null | grep -q "^zadanie $ZID " || { so_sklada; return; }
+    sleep "${PAUZA:-15}"
+  done
+  echo "Сервер за 15 минут ничего не отправил. Последние строки с его экрана:"; ekran | tail -8; return 1
+}
+s_servera() {  # прямое подключение: по ссылке или одним SSH на всё, с докачкой, потому что некоторые сети обрывают второе подключение
+  local n rc=0 e; IP=$(pole ip <<<"$J"); [ -n "$IP" ] || die "у сервера нет публичного адреса"
+  ! po_ssylke || return 0
+  command -v rsync >/dev/null || die "нет программы rsync. Установка: sudo apt install -y rsync"
+  e=$(mktemp)
+  for n in $(seq 15); do
     rc=0; rsync -tP --timeout=60 -e "ssh $(printf '%q ' "${SSH[@]}")" "yc-user@$IP:$RD/rezultat_*" "$KIT/" 2> >(tee "$e" >&2) || rc=$?
     sleep 0.2
     [ "$rc" != 0 ] || break
@@ -471,17 +572,37 @@ zabrat() {  # одно подключение на всё, с докачкой: 
     if grep -q "command not found" "$e"; then na "sudo apt-get install -y -qq rsync" </dev/null || true; continue; fi
     zakryt_ssh
     [ "$n" = 15 ] || { echo "Связь прервалась, продолжу через минуту. Ничего не нажимайте."; sleep "${PAUZA:-60}"; }
-  done; fi
+  done
   rm -f "$e"; [ "$rc" = 0 ] || die "скачать не получилось, но файлы на сервере целы. Попробуйте другую сеть, например интернет с телефона, и повторите"
+}
+zabrat() {  # сначала хранилище, потом сам сервер
+  local bylo novye st; vhod; bylo=$(arhivy); sklad sozdat || true
+  [ -z "${BUCKET:-}" ] || so_sklada || true
+  if [ "$bylo" = "$(arhivy)" ]; then
+    est || die "сервера $NAME нет, а в хранилище ничего нового"
+    while [ "$(pole status <<<"$J")" = STOPPING ]; do echo "Сервер выключается, жду"; sleep "${PAUZA:-10}"; est; done
+    st=$(pole status <<<"$J")
+    if [ -z "${BUCKET:-}" ]; then
+      if [ "$st" = STOPPED ]; then v_metadannye ":"; vklyuchit; echo "Жду, пока сервер включится, до 5 минут"; prinyal || echo "Сервер пока молчит, всё равно пробую"; sleep "${PAUZA:-5}"; fi
+      s_servera
+    elif [ "$st" = STOPPED ]; then
+      if da "В хранилище нового нет. Включить сервер, чтобы он отправил туда свои результаты?"; then cherez_sklad || s_servera; fi
+    else
+      echo "Сервер включён, но в хранилище нового нет."
+      if da "Перезагрузить сервер, чтобы он отправил туда свои результаты? Если на нём идёт обучение, оно прервётся"; then cherez_sklad || s_servera
+      elif da "Тогда попробовать скачать прямо с сервера? Обучению это не мешает"; then s_servera; fi
+    fi
+  fi
   novye=$(comm -13 <(echo "$bylo") <(arhivy) | cut -d' ' -f1)
-  if [ -n "$novye" ]; then say "Скачано в $KIT"; echo "$novye"
+  if [ -n "$novye" ]; then say "Скачано в $KIT"; itogi <<<"$novye"
   else
-    echo "Новых результатов на сервере пока нет."
+    echo "Новых результатов пока нет."
     if [ -f "$KIT/rezultat_zhurnal.txt" ]; then say "Последние строки журнала обучения"; tail -c 6000 "$KIT/rezultat_zhurnal.txt" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b[()][A-Z0-9]//g' | tr '\r' '\n' | grep -v '^[[:space:]]*$' | tail -12; fi
   fi
   if [ -n "$VKLYUCHIL" ]; then
     if da "Сервер включался только для скачивания. Выключить его снова?"; then yc compute instance stop "$NAME" >/dev/null; echo "Сервер выключен, платится только диск. Удалить совсем: bash yandex.sh udalit"; return; fi
   fi
+  est && [ "$(pole status <<<"$J")" != RUNNING ] && { echo "Сервер выключен, платится только диск."; return; }
   napomnit
 }
 
@@ -494,6 +615,10 @@ udalit() {
   IP=$(pole ip <<<"$J") || IP=""; [ -z "$IP" ] || zakryt_ssh
   yc compute instance delete "$NAME" >/dev/null
   rm -f "$HOME/.ssh/teatr_yandex_hosts"
+  if sklad && da "Удалить и хранилище $BUCKET с копиями результатов?"; then
+    yc storage s3 rm "s3://$BUCKET/" --recursive >/dev/null 2>&1 || true
+    yc storage bucket delete "$BUCKET" >/dev/null && echo "Хранилище удалено."
+  fi
   echo "Сервер удалён. Оставшиеся диски в каталоге (должно быть пусто, если других машин нет):"
   yc compute disk list
 }
