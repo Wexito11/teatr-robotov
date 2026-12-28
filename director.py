@@ -11,7 +11,7 @@
   python3 director.py --cast ... --run --speed 20   # прогон по часам без роботов
   python3 director.py --selftest               # проверить все возможные составы
 
-Для «Теремка» рядом должен лежать файл teremok.json: расписание и маршруты.
+Рядом должны лежать teremok.json и shchelkunchik.json: расписания и маршруты.
 """
 import argparse
 import itertools
@@ -58,87 +58,7 @@ CORE = ["Щелкунчик", "Маша", "Мышиный король"]
 # x: влево (-) / вправо (+) из зала; y: 0 = край сцены, + = вглубь.
 # yaw в градусах: -90 = лицом к залу.
 STAGE_W, STAGE_D = 10.0, 7.0
-MARKS = {
-    "Маша":           (-1.8, 2.0, -90),
-    "Щелкунчик":      (1.2, 2.0, -90),
-    "Мышиный король": (3.6, 5.0, -135),
-    "Дроссельмейер":  (-3.8, 4.6, -60),
-}
-EXTRA_MARKS = [(-0.8, 5.4, -90), (-3.9, 1.6, -45), (1.15, 6.2, -90)]
 MAX_ROBOTS = 6      # гуманоиды и собаки вместе: больше на 10 × 7 м не помещается
-
-# ---------------------------------------------------------------- СЦЕНАРИЙ
-# (длительность в спектакле, с; сцена; дорожка; экран; свет; {роль: [движения]}; [(роль, реплика)])
-SCENES = [
-    (45, '0. Пролог', 'intro_voice.wav', 'заснеженный город, ночь', 'тускло-синий',
-     {'Дроссельмейер': ['cape_bow', 'magic', 'talk'],
-      'Маша': ['wake_up'],
-      'Щелкунчик': ['wake_up'],
-      'Солдатик': ['wake_up']},
-     [('Дроссельмейер', 'Добрый вечер! Я мастер Дроссельмейер.'),
-      ('Дроссельмейер', 'Сегодня мои игрушки оживут. Смотрите!')]),
-    (90, '1. День рождения', 'march.wav', 'зал, праздничный торт и шары', 'тёплый',
-     {'Дроссельмейер': ['present_gift', 'clap', 'cheer', 'talk'],
-      'Маша': ['joy_jump', 'dance_step', 'dance_robot', 'dance_wave', 'dance_spin', 'star_jump', 'talk'],
-      'Щелкунчик': ['toy_march', 'dance_step', 'dance_robot', 'dance_wave', 'dance_spin', 'super_jump', 'talk'],
-      'Солдатик': ['toy_march', 'dance_step', 'dance_robot', 'dance_wave', 'dance_spin', 'star_jump']},
-     [('Дроссельмейер', 'Маша, с днём рождения! Это Щелкунчик.'),
-      ('Маша', 'Какой смешной! А ты умеешь танцевать?'),
-      ('Щелкунчик', 'Я же робот. Конечно, умею!'),
-      ('Маша', 'Ещё! Ещё!')]),
-    (60, '2. Полночь', 'clock_midnight.wav', 'часы, торт растёт', 'зелёный, мягкое мерцание',
-     {'Маша': ['look_around', 'scared', 'talk'],
-      'Щелкунчик': ['wake_up', 'sabre_up'],
-      'Мышиный король': ['menacing_entry', 'laugh', 'chest_beat', 'talk'],
-      'Мышь': ['sneak', 'hind_legs', 'talk'],
-      'Солдатик': ['on_guard'],
-      'Дроссельмейер': ['look_around', 'scared']},
-     [('Маша', 'Полночь… Почему так темно?'),
-      ('Мышь', 'Пи-пи! Король идёт!'),
-      ('Мышиный король', 'Я Мышиный король! Отдавай конфеты!'),
-      ('Маша', 'Щелкунчик, помоги!')]),
-    (120, '3. Битва', 'battle.wav', 'тени огромных мышей', 'красный, БЕЗ стробоскопа',
-     {'Щелкунчик': ['sabre_up', 'fencing', 'low_battery', 'wake_up', 'super_jump', 'victory', 'talk'],
-      'Мышиный король': ['chest_beat', 'air_punches', 'laugh', 'high_kick', 'fall_defeated', 'talk'],
-      'Маша': ['cheer', 'scared', 'throw_slipper', 'star_jump', 'clap', 'talk'],
-      'Мышь': ['jump_back', 'hind_legs'],
-      'Солдатик': ['on_guard', 'scared', 'victory'],
-      'Дроссельмейер': ['cheer', 'scared', 'clap']},
-     [('Щелкунчик', 'К бою! За Машу!'),
-      ('Мышиный король', 'Ха-ха! Ты всего лишь игрушка!'),
-      ('Щелкунчик', 'Батарея… почти на нуле…'),
-      ('Маша', 'Держись! Вот тебе, король!'),
-      ('Мышиный король', 'Ай! Меня победила… туфелька!')]),
-    (75, '4. Снежный вальс', 'snow.wav', 'снежный лес', 'белый',
-     {'Щелкунчик': ['bow', 'offer_hand', 'waltz', 'talk'],
-      'Маша': ['offer_hand', 'waltz', 'talk'],
-      'Дроссельмейер': ['conduct'],
-      'Солдатик': ['waltz'],
-      'Мышь': ['waltz']},
-     [('Щелкунчик', 'Маша, ты спасла меня.'),
-      ('Маша', 'Ты ожил! Потанцуем?')]),
-    (120, '5. Страна сладостей', 'sugar_plum_trepak.wav', 'дворец сладостей', 'розово-золотой',
-     {'Маша': ['look_around', 'dance_fairy', 'trepak_arms', 'trepak_kicks', 'squat_dance', 'dance_spin', 'talk'],
-      'Щелкунчик': ['clap', 'trepak_arms', 'trepak_kicks', 'squat_dance', 'dance_spin', 'talk'],
-      'Мышиный король': ['shy', 'joy_jump', 'trepak_arms', 'trepak_kicks', 'squat_dance', 'dance_spin', 'talk'],
-      'Дроссельмейер': ['conduct', 'trepak_arms', 'trepak_kicks', 'squat_dance', 'dance_spin'],
-      'Солдатик': ['clap', 'trepak_arms', 'trepak_kicks', 'squat_dance', 'dance_spin'],
-      'Мышь': ['dance_wave', 'trepak_arms', 'trepak_kicks', 'squat_dance', 'dance_spin']},
-     [('Щелкунчик', 'Добро пожаловать в страну сладостей!'),
-      ('Мышиный король', 'А мне… можно с вами?'),
-      ('Маша', 'Конечно! Сегодня праздник!'),
-      ('Щелкунчик', 'Тогда — трепак!')]),
-    (45, '6. Финал', 'waltz_end.wav', 'салют и имена артистов', 'полный',
-     {'Щелкунчик': ['dance_step', 'dance_robot', 'side_jumps', 'star_jump', 'final_pose', 'super_jump', 'final_bow', 'talk'],
-      'Маша': ['dance_step', 'dance_robot', 'side_jumps', 'star_jump', 'final_pose', 'super_jump', 'final_bow', 'talk'],
-      'Мышиный король': ['dance_step', 'dance_robot', 'side_jumps', 'star_jump', 'final_pose', 'super_jump', 'final_bow'],
-      'Дроссельмейер': ['dance_step', 'dance_robot', 'side_jumps', 'star_jump', 'final_pose', 'super_jump', 'final_bow'],
-      'Мышь': ['dance_step', 'dance_robot', 'side_jumps', 'star_jump', 'final_pose', 'super_jump', 'final_bow'],
-      'Солдатик': ['dance_step', 'dance_robot', 'side_jumps', 'star_jump', 'final_pose', 'super_jump', 'final_bow']},
-     [('Маша', 'Это был сон?'),
-      ('Щелкунчик', 'Нет. Это были роботы!'),
-      ('Все', 'До новых встреч!')]),
-]
 
 # код движения: описание
 MOVES = {
@@ -228,13 +148,18 @@ TER_ROLES = {
 TER_CORE = {"Мышка", "Лягушка", "Медведь"}
 
 
-def ter_plans():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "teremok.json")
+# порядок ролей в названиях расписаний; Солдатиков и Мышей бывает несколько
+NUT_ORDER = ["Щелкунчик", "Маша", "Мышиный король", "Дроссельмейер", "Солдатик", "Солдатик 2", "Солдатик 3", "Мышь", "Мышь 2", "Мышь 3"]
+FILES = {"teremok": ("teremok.json", list(TER_ROLES)), "nut": ("shchelkunchik.json", NUT_ORDER)}
+
+
+def load_plans(play):
+    name = FILES[play][0]
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
             return json.load(f)
     except FileNotFoundError:
-        sys.exit("Не найден teremok.json. Положите его в ту же папку, что и director.py.")
+        sys.exit(f"Не найден {name}. Положите его в ту же папку, что и director.py.")
 
 
 def ter_assign(cast):
@@ -259,11 +184,11 @@ def ter_assign(cast):
     return dict(zip(cast, max(ok, key=lambda v: v[0])[1]))
 
 
-def ter_plan(roles, plans):
-    return plans["+".join(r for r in TER_ROLES if r in roles.values())]
+def pick_plan(play, roles, plans):
+    return plans["+".join(r for r in FILES[play][1] if r in roles.values())]
 
 
-def ter_at(path, t):
+def path_at(path, t):
     """Где робот должен быть в секунду t: x, y, поворот."""
     for a, b in zip(path, path[1:]):
         if t <= b[0]:
@@ -273,12 +198,12 @@ def ter_at(path, t):
     return tuple(path[-1][1:])
 
 
-# Кулисы «Теремка»: за шторой и в проходе роботы прижимают руки, поэтому им хватает 65% свободного радиуса
+# Кулисы: за шторой и в проходе роботы прижимают руки, поэтому им хватает 65% свободного радиуса
 KULISY_X, KULISY_Y, KULISY_K, KULISY_KRAY = 2.7, 4.4, 0.65, 6.7
 
 
-def ter_check(roles, plan, step=0.5, dopusk=0.04):
-    """Расстояния на всём спектакле. dopusk — округление пути в teremok.json."""
+def check_plan(roles, plan, step=0.5, dopusk=0.04):
+    """Расстояния на всём спектакле. dopusk — округление пути в файле расписания."""
     bad, t = [], 0.0
     track = {rid: iter_path(plan["path"][role]) for rid, role in roles.items()}
     while t <= plan["duration"]:
@@ -298,39 +223,39 @@ def ter_check(roles, plan, step=0.5, dopusk=0.04):
 
 
 def iter_path(path):
-    """То же, что ter_at, но быстрее: время в запросах только растёт."""
+    """То же, что path_at, но быстрее: время в запросах только растёт."""
     i = 0
 
     def at(t):
         nonlocal i
         while i < len(path) - 2 and path[i + 1][0] < t:
             i += 1
-        return ter_at(path[i:i + 2], t) if len(path) > 1 else tuple(path[0][1:])
+        return path_at(path[i:i + 2], t) if len(path) > 1 else tuple(path[0][1:])
     return at
 
 
-def ter_show(roles, plan):
+def show_plan(roles, plan):
     who = {role: rid for rid, role in roles.items()}
     print("\nРОЛИ И СТАРТОВЫЕ МЕТКИ (x: влево-/вправо+, y: от края сцены)")
     for rid, role in roles.items():
         x, y, yaw = plan["path"][role][0][1:]
-        print(f"  {ROBOTS[rid][0]:<18}{role:<10} x={x:+.1f}  y={y:.1f}  поворот={yaw:.0f}°")
+        print(f"  {ROBOTS[rid][0]:<18}{role:<16} x={x:+.1f}  y={y:.1f}  поворот={yaw:.0f}°")
     print("\nСИГНАЛЫ")
     scenes = list(plan["scenes"])
     for t, kind, a, b in plan["events"]:
         while scenes and scenes[0]["t"] <= t:
             print(f"  -- {scenes.pop(0)['name']}")
-        print("    " + ter_line(t, kind, a, b, who))
+        print("    " + event_line(t, kind, a, b, who))
     d = round(plan["duration"])
     print(f"\nДлительность без пауз: {d // 60}:{d % 60:02d}. На слове ПАУЗА ведущий ждёт ответ детей.")
     print("\nКАКИЕ ДВИЖЕНИЯ НУЖНО ОБУЧИТЬ, ПО МОДЕЛЯМ")
-    for model, ms in ter_motions(roles, plan).items():
+    for model, ms in motions_needed(roles, plan).items():
         print(f"  {model}: {len(ms)}")
         for m in ms:
             print(f"    {m:<16}{MOVES[m]}")
 
 
-def ter_line(t, kind, a, b, who):
+def event_line(t, kind, a, b, who):
     clock = f"{int(t) // 60:02d}:{t % 60:04.1f}  "
     if kind == "say":
         return clock + f"{a} ({who.get(a, 'колонки' if a != 'Все' else 'все')}): «{b}»"
@@ -346,7 +271,7 @@ def litso(rid, dvizhenie):
     return f" | лицо: {lico.EMOCII[lico.dlya(dvizhenie)][1]}" if ROBOTS[rid][1] == "x2" else ""
 
 
-def ter_motions(roles, plan):
+def motions_needed(roles, plan):
     need = {}
     for rid, role in roles.items():
         need.setdefault(ROBOTS[rid][1], set()).update(
@@ -391,75 +316,13 @@ def assign(cast):
             best = (total, dict(zip(core, CORE)) | roles)
     if best is None:
         raise ValueError("С этими роботами роли распределить нельзя.")
-    return best[1]
-
-
-def place(roles):
-    marks, spare = {}, iter(EXTRA_MARKS)
-    for rid, role in roles.items():
-        marks[rid] = MARKS[role] if role in MARKS else next(spare)
-    return marks
-
-
-def check(marks):
-    """Расстояния между роботами и до края. Возвращает список проблем."""
-    bad = []
-    for a, b in itertools.combinations(marks, 2):
-        d = math.dist(marks[a][:2], marks[b][:2])
-        need = ROBOTS[a][2] + ROBOTS[b][2]
-        if d < need:
-            bad.append(f"{a} и {b}: {d:.2f} м, нужно {need:.2f} м")
-    for rid, (x, y, _) in marks.items():
-        r = ROBOTS[rid][2]
-        if abs(x) + r > STAGE_W / 2 or y - r < 0 or y + r > STAGE_D:
-            bad.append(f"{rid}: выходит за край сцены")
-    return bad
-
-
-def cues(roles):
-    t, out = 0, []
-    for dur, name, track, screen, light, moves, lines in SCENES:
-        act = {rid: moves[role] for rid, role in roles.items() if role in moves}
-        missing = [r for r in moves if r not in roles.values()
-                   and r in CORE + ["Дроссельмейер"]]
-        # Мышь необязательна: без неё реплика пропускается; Дроссельмейер звучит в записи
-        say = [dict(role=r, text=text, by=[i for i, x in roles.items() if x == r or r == "Все"] or ["колонки"])
-               for r, text in lines if r != "Мышь" or r in roles.values()]
-        out.append(dict(t=t, dur=dur, scene=name, audio=track, screen=screen, light=light,
-                        robots=act, lines=say, on_screen_instead=missing))
-        t += dur
-    return out
-
-
-def motions_needed(cue_list):
-    need = {}
-    for c in cue_list:
-        for rid, m in c["robots"].items():
-            need.setdefault(ROBOTS[rid][1], set()).update(m)
-    return {k: sorted(v) for k, v in need.items()}
-
-
-def show(roles, marks, cue_list):
-    print("\nРОЛИ И СТАРТОВЫЕ МЕТКИ (x: влево-/вправо+, y: от края сцены)")
-    for rid, role in roles.items():
-        x, y, yaw = marks[rid]
-        print(f"  {ROBOTS[rid][0]:<18}{role:<16} x={x:+.1f}  y={y:.1f}  поворот={yaw}°")
-    print("\nСИГНАЛЫ")
-    for c in cue_list:
-        print(f"  {c['t']//60:02d}:{c['t']%60:02d}  {c['scene']}  [{c['audio']} | {c['screen']}]")
-        for rid, m in c["robots"].items():
-            print(f"           {rid:<9}{'; '.join(MOVES[x] + litso(rid, x).replace(' | лицо: ', ' (лицо: ') + (')' if litso(rid, x) else '') for x in m)}")
-        for s in c["lines"]:
-            print(f"           {s['role']} ({', '.join(s['by'])}): «{s['text']}»")
-        if c["on_screen_instead"]:
-            print("           на экране / голосом: " + ", ".join(c["on_screen_instead"]))
-    end = cue_list[-1]["t"] + cue_list[-1]["dur"]
-    print(f"\nДлительность: {end//60}:{end%60:02d}")
-    print("\nКАКИЕ ДВИЖЕНИЯ НУЖНО ОБУЧИТЬ, ПО МОДЕЛЯМ")
-    for model, ms in motions_needed(cue_list).items():
-        print(f"  {model}: {len(ms)}")
-        for m in ms:
-            print(f"    {m:<16}{MOVES[m]}")
+    roles, count = best[1], {}
+    for rid in cast:                              # второй Солдатик, вторая Мышь — отдельные роли со своим путём
+        if roles[rid] in ("Солдатик", "Мышь"):
+            n = count[roles[rid]] = count.get(roles[rid], 0) + 1
+            if n > 1:
+                roles[rid] += f" {n}"
+    return roles
 
 
 def ask(title, ids, need):
@@ -482,51 +345,36 @@ def menu():
     return humans + ask("СОБАКИ", [r for r in ROBOTS if ROBOTS[r][1] in DOG], False)
 
 
-def dry_run(cue_list, speed):
-    t0 = time.monotonic()
-    for c in cue_list:
-        time.sleep(max(0, c["t"] / speed - (time.monotonic() - t0)))
-        print(f"[{c['t']:>4} с] {c['scene']}: " +
-              (", ".join(f"{r}->{'+'.join(m)}" for r, m in c["robots"].items()) or "(только экран)"))
+ASSIGN = {"teremok": ter_assign, "nut": assign}
 
 
 def selftest():
-    ok = rejected = 0
-    for n in range(3, MAX_ROBOTS + 1):
-        for cast in itertools.combinations(ROBOTS, n):
-            humans = sum(ROBOTS[c][1] not in DOG for c in cast)
-            try:
-                roles = assign(list(cast))
-            except ValueError:
-                assert humans < 2, cast
-                rejected += 1
-                continue
-            assert humans >= 2 and set(CORE) <= set(roles.values()), cast
-            assert not check(place(roles)), (cast, check(place(roles)))
-            assert all(any(r in c["robots"] for c in cues(roles)) for r in cast), cast
-            ok += 1
-    print(f"Щелкунчик OK: {ok} допустимых составов, {rejected} отклонено: меньше 2 гуманоидов")
-    plans, ok, seen = ter_plans(), 0, {}
-    for n in range(3, MAX_ROBOTS + 1):
-        for cast in itertools.combinations(ROBOTS, n):
-            try:
-                roles = ter_assign(list(cast))
-            except ValueError:
-                continue
-            plan = ter_plan(roles, plans)
-            size = tuple(sorted((role, ROBOTS[r][2]) for r, role in roles.items()))
-            if size not in seen:                  # одинаковые размеры проверяем один раз
-                seen[size] = ter_check(roles, plan)
-            assert not seen[size], (cast, seen[size][:3])
-            assert all(e[3] in MOVES for e in plan["events"] if e[1] == "move"), cast
-            ok += 1
-    print(f"Теремок OK: {ok} допустимых составов, расстояния проверены на всём спектакле")
+    for play, title in (("nut", "Щелкунчик"), ("teremok", "Теремок")):
+        plans, ok, rejected, seen = load_plans(play), 0, 0, {}
+        for n in range(3, MAX_ROBOTS + 1):
+            for cast in itertools.combinations(ROBOTS, n):
+                humans = sum(ROBOTS[c][1] not in DOG for c in cast)
+                try:
+                    roles = ASSIGN[play](list(cast))
+                except ValueError:
+                    assert humans < 2, cast
+                    rejected += 1
+                    continue
+                assert humans >= 2 and len(set(roles.values())) == n, cast
+                plan = pick_plan(play, roles, plans)
+                size = tuple(sorted((role, ROBOTS[r][2]) for r, role in roles.items()))
+                if size not in seen:              # одинаковые размеры проверяем один раз
+                    seen[size] = check_plan(roles, plan)
+                assert not seen[size], (cast, seen[size][:3])
+                assert all(e[3] in MOVES for e in plan["events"] if e[1] == "move"), cast
+                ok += 1
+        print(f"{title} OK: {ok} составов, расстояния проверены на всём спектакле; отклонено {rejected}: меньше 2 гуманоидов")
 
 
-def ter_main(roles, a):
-    plan = ter_plan(roles, ter_plans())
-    ter_show(roles, plan)
-    problems = ter_check(roles, plan)
+def run_play(play, roles, a):
+    plan = pick_plan(play, roles, load_plans(play))
+    show_plan(roles, plan)
+    problems = check_plan(roles, plan)
     if problems:
         sys.exit("\nНЕБЕЗОПАСНЫЕ ПОЗИЦИИ:\n  " + "\n  ".join(problems[:10]))
     if a.json:
@@ -537,7 +385,7 @@ def ter_main(roles, a):
         who, t0 = {role: rid for rid, role in roles.items()}, time.monotonic()
         for t, kind, x, y in plan["events"]:
             time.sleep(max(0, t / a.speed - (time.monotonic() - t0)))
-            print(ter_line(t, kind, x, y, who), flush=True)
+            print(event_line(t, kind, x, y, who), flush=True)
 
 
 def main():
@@ -563,22 +411,10 @@ def main():
             cast.remove(a.absent)
         if a.speed <= 0:
             raise ValueError("--speed должно быть больше 0.")
-        roles = ter_assign(cast) if a.play == "teremok" else assign(cast)
+        roles = ASSIGN[a.play](cast)
     except ValueError as e:
         sys.exit(f"Ошибка: {e}")
-    if a.play == "teremok":
-        return ter_main(roles, a)
-    marks, cue_list = place(roles), cues(roles)
-    problems = check(marks)
-    show(roles, marks, cue_list)
-    if problems:
-        sys.exit("\nНЕБЕЗОПАСНЫЕ ПОЗИЦИИ:\n  " + "\n  ".join(problems))
-    if a.json:
-        with open(a.json, "w", encoding="utf-8") as f:
-            json.dump(dict(roles=roles, marks=marks, cues=cue_list), f, ensure_ascii=False, indent=2)
-    if a.run:
-        print("\nПРОГОН БЕЗ РОБОТОВ")
-        dry_run(cue_list, a.speed)
+    run_play(a.play, roles, a)
 
 
 if __name__ == "__main__":

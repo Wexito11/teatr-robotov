@@ -303,7 +303,9 @@ odno() {
   say "Готово: $out"
 }
 
-popravka_x2() {  # добавляет в цикл обучения остановку по времени и по Ctrl+C, всегда после сохранения
+popravka_x2() {  # добавляет в цикл обучения остановку по времени и по Ctrl+C, плавное снижение скорости обучения к концу
+  # и возврат к лучшему сохранению, если оценка обвалилась
+  if grep -q TEATR_KONEC "$1/training/supermimic.py" && ! grep -q OTKAT "$1/training/supermimic.py"; then git -C "$1" checkout -q -- training/supermimic.py; fi
   python3 - "$1/training/supermimic.py" <<'PY' || die "код loco-mujoco-real изменился, правка для остановки по времени не подошла"
 import sys
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
@@ -321,6 +323,29 @@ if "TEATR_KONEC" not in s:
            "            break\n"
            "        t0 = time.time()\n")
     pravka("        seconds = time.time() - t0\n", "        seconds = time.time() - t0\n        porciya = min(seconds, 300.0)\n")
+    # скорость обучения падает по косинусу и доходит до конца как раз к концу отведённого времени
+    pravka("    env, traj = _make_env(exp)\n",
+           "    ck0, ost = out / 'SuperMimicJax_saved.pkl', float(os.environ.get('TEATR_KONEC', 'inf')) - time.time()\n"
+           "    nachalo = int(SuperMimicJax.load_agent(ck0)[1].iteration) if ck0.exists() else 0\n"
+           "    if ost < 1e7:\n"
+           "        plan = nachalo + max(ost, 600.0) * float(os.environ.get('TEATR_TEMP', '10'))\n"
+           "        exp.total_timesteps = float(plan / float(exp.lr_decay_fraction) * int(exp.num_envs))\n"
+           "        print(f'TEATR: начинаю с итерации {nachalo}, скорость обучения дойдёт до минимума к итерации {int(plan)}', flush=True)\n"
+           "    plokho = 0\n"
+           "    env, traj = _make_env(exp)\n")
+    # в сохранении лежит старое расписание скорости, ставим новое
+    pravka("        _, state = SuperMimicJax.load_agent(checkpoint)\n",
+           "        _, state = SuperMimicJax.load_agent(checkpoint)\n"
+           "        state = state.replace(actor_state=state.actor_state.replace(tx=agent_conf.actor_tx),\n"
+           "                              critic_state=state.critic_state.replace(tx=agent_conf.critic_tx),\n"
+           "                              wm_state=state.wm_state.replace(tx=agent_conf.wm_tx))\n")
+    pravka("        if not finite:\n            raise RuntimeError(",
+           "        plokho = plokho + 1 if best > 1.0 and last['mean_episode_return'] < 0.5 * best else 0\n"
+           "        if plokho >= 3:\n"
+           "            shutil.copy(out / 'SuperMimicJax_best.pkl', checkpoint)\n"
+           "            print(f\"OTKAT: оценка упала до {last['mean_episode_return']:.1f} при лучшей {best:.1f}, возвращаюсь к лучшему сохранению\", flush=True)\n"
+           "            raise SystemExit(7)\n"
+           "        if not finite:\n            raise RuntimeError(")
     open(p, "w", encoding="utf-8").write(s)
 print("Остановка по времени на месте.")
 PY
@@ -328,7 +353,7 @@ PY
 
 x2() {
   local chasov="${CHASOV:-3}" m="$WORK/loco_mujoco_real" dv="$WORK/x2_dvizheniya" run="$WORK/x2_obuchenie" gotov="$KUDA/rezultat_x2_prodolzhenie.tar.gz"
-  local ck mem envs konec popytka=0 rc f puti="" out arhiv kadrov dop=()
+  local ck mem envs konec popytka=0 rc f puti="" out arhiv kadrov luchshee nabor dop=()
   proverka; mkdir -p "$WORK"
   say "Скачиваю код обучения X2 и зависимости (несколько гигабайт)"
   skachat robfiras/loco-mujoco-real "$m" "$LMR_COMMIT"
@@ -347,8 +372,12 @@ x2() {
   for f in "$CSVX2"/*.csv; do puti+=",$dv/$(basename "$f" .csv).lmj.npz"; done
 
   if [ -n "${ZANOVO:-}" ] && [ -d "$run" ]; then mv "$run" "${run}_do_$(date +%m%d_%H%M%S)"; fi
-  mkdir -p "$run"; ck="$run/SuperMimicJax_saved.pkl"
+  mkdir -p "$run"; ck="$run/SuperMimicJax_saved.pkl"; luchshee="$run/SuperMimicJax_best.pkl"
   if [ ! -e "$ck" ] && [ -z "${ZANOVO:-}" ] && [ -e "$gotov" ]; then echo "Беру прошлое обучение из $(basename "$gotov")"; tar -xzf "$gotov" -C "$run"; fi
+  # продолжаем с лучшего сохранения, а не с последнего: последнее могло быть испорчено
+  if [ -e "$luchshee" ]; then echo "Продолжаю с лучшего сохранения, его оценка $(cut -c1-5 "$run/best_return.txt" 2>/dev/null || echo неизвестна)"; cp "$luchshee" "$ck"; fi
+  # другие движения — другая оценка, лучшее считаем заново
+  nabor=$(cd "$CSVX2" && ls | md5sum | cut -c1-12); [ "$(cat "$run/nabor" 2>/dev/null)" = "$nabor" ] || rm -f "$run/best_return.txt"; echo "$nabor" >"$run/nabor"
   mem=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1)
   envs=2048; [ "$mem" -ge 20000 ] || envs=1024; [ "$mem" -lt 40000 ] || envs=4096
   envs="${ENVS:-$envs}"; [ ! -e "$ck" ] || envs=$(cat "$run/razmer" 2>/dev/null || echo "$envs")
@@ -364,20 +393,21 @@ x2() {
       experiment.task_factory.params.lafan1_dataset_conf=null "+experiment.task_factory.params.custom_dataset_conf={paths:[${puti#,}]}" \
       "experiment.env_params.th_params.max_n_trajs=$(ls "$CSVX2"/*.csv | wc -l)" "experiment.env_params.th_params.max_n_samples=$kadrov" \
       "experiment.num_envs=$envs" "experiment.env_params.naconmax=$((envs * 70000 / 2048))" "experiment.imag_batch_size=$((envs / 2))" \
-      experiment.iterations_per_chunk=500 "experiment.max_iterations=${ITER:-600000}" experiment.keep_every_steps=0 "${dop[@]}" 2>&1 \
+      experiment.iterations_per_chunk=500 "experiment.seed=$popytka" "experiment.max_iterations=${ITER:-600000}" experiment.keep_every_steps=0 "${dop[@]}" 2>&1 \
       | tee -i "$run/popytka.txt" || rc=$?
     cat "$run/popytka.txt" >>"$run/zhurnal.txt"
     [ "$rc" != 0 ] || break
-    if grep -q "on-finite" "$run/popytka.txt"; then break; fi       # испорченные числа: продолжать нечего, возьмём лучшее сохранение
+    if grep -q "on-finite" "$run/popytka.txt"; then [ -e "$luchshee" ] && cp "$luchshee" "$ck" || break; fi   # испорченные числа: назад к лучшему
     [ "$popytka" -lt 6 ] && [ "$(date +%s)" -lt $((konec - 600)) ] || break
     if [ ! -e "$ck" ]; then
       grep -qiE "RESOURCE_EXHAUSTED|out of memory|failed to allocate" "$run/popytka.txt" && [ "$envs" -gt 256 ] || break
       envs=$((envs / 2)); say "Памяти видеокарты не хватило, пробую с $envs роботами одновременно"
+    elif [ "$rc" = 7 ]; then say "Оценка обвалилась, продолжаю с лучшего сохранения"
     else say "Обучение прервалось, продолжаю с последнего сохранения"; fi
   done
   trap - INT
   [ "$rc" = 0 ] || echo "ВНИМАНИЕ: обучение закончилось раньше срока с ошибкой, она выше и в rezultat_zhurnal.txt"
-  if grep -q "on-finite" "$run/popytka.txt" && [ -e "$run/SuperMimicJax_best.pkl" ]; then ck="$run/SuperMimicJax_best.pkl"; fi
+  if [ -e "$luchshee" ]; then ck="$luchshee"; say "Беру лучшее сохранение, оценка $(cut -c1-5 "$run/best_return.txt" 2>/dev/null)"; fi
   [ -e "$ck" ] || die "обучение не дошло до первого сохранения, ошибка выше"
 
   out="$WORK/x2_itog"; rm -rf "$out"; mkdir -p "$out"

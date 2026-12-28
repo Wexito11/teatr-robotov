@@ -105,7 +105,7 @@ const LOOK=/^(idle|proud|nervous|clap|cheer|look_around|shy_big|listen|scared|ca
 const LOUD=/hidden|defeated|powered_off/,IDLE=/^(idle|look_around|offer_hand|proud|nervous|clap|cheer)$/;
 const SEQ={};
 function seqOf(role){if(SEQ[role])return SEQ[role];const a=[];SC.forEach((s,i)=>{let q=(s.m[role]||[[0,PL_.off(role,i)]]).map(x=>x.slice());
-  s.l.forEach((l,j)=>{if(l[1]!==role&&!(l[1]===ALL&&PL_===TER))return;const e=l[0]+ldur(s,j);let c=0;while(c<q.length-1&&q[c+1][0]<=l[0]+.05)c++;const n=q[c][1];if(!IDLE.test(n))return;const nx=q[c+1]?.[0]??s.d;q.splice(c+1,0,[l[0],'talk']);if(nx>e+.5)q.splice(c+2,0,[e,n]);if(q[c][0]>=l[0]-.05)q.splice(c,1)});
+  s.l.forEach((l,j)=>{if(l[1]!==role&&l[1]!==ALL)return;const e=l[0]+ldur(s,j);let c=0;while(c<q.length-1&&q[c+1][0]<=l[0]+.05)c++;const n=q[c][1];if(!IDLE.test(n))return;const nx=q[c+1]?.[0]??s.d;q.splice(c+1,0,[l[0],'talk']);if(nx>e+.5)q.splice(c+2,0,[e,n]);if(q[c][0]>=l[0]-.05)q.splice(c,1)});
   q.forEach((x,j)=>a.push([s.t+x[0],s.t+(q[j+1]?.[0]??s.d),x[1],s.b]))});return SEQ[role]=a}
 function step(role,t){const a=seqOf(role);let i=a.length-1;while(i&&a[i][0]>t)i--;return[a,i]}
 const moveName=(role,t)=>{const[a,i]=step(role,t);return a[i][2]};

@@ -56,8 +56,6 @@ def raspisanie(plan, robot):
     roles = plan.get("roles", {})
     if robot not in roles:
         raise SystemExit(f"Робота {robot} нет в плане. Есть: {', '.join(roles)}")
-    if "events" not in plan:
-        raise SystemExit("Точное время есть только в плане «Теремка». В плане «Щелкунчика» смотрите лица в печати director.py")
     out = []
     for t, kind, kto, chto in plan["events"]:
         if kind == "move" and kto == roles[robot] and (not out or out[-1][1] != dlya(chto)):

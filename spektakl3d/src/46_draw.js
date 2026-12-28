@@ -15,6 +15,7 @@ const strip=(g,s,a0,a1,v0,v1,o,c)=>g.surf(Math.max(4,Math.ceil(Math.abs(a1-a0)*1
 const DR={ // ткань, рукава, шерсть, живот, юбка, плащ
  [N]:{c:[.62,.03,.05],sl:1,br:GLD},[S]:{c:[.05,.13,.5],sl:1,br:WHT},[M]:{c:[.34,.6,.92],sl:1,sk:[.34,.6,.92],hem:WHT},[K]:{c:[.11,.1,.12],cape:[.45,.02,.08]},[D]:{c:[.16,.05,.24],sl:1,cape:[.05,.035,.09],br:GLD},
  [MY]:{c:[.7,.12,.2],sl:1,slc:[.86,.84,.8],sk:[.7,.12,.2],hem:[.9,.86,.7],apron:[.88,.87,.83]},[LY]:{c:[.1,.42,.09],sl:1,belly:[.62,.78,.3]},[BE]:{c:[.2,.085,.03],sl:1,fur:1,belly:[.42,.23,.1]},[ZA]:{c:[.1,.28,.62],belly:[.86,.87,.88],br:GLD},[LI]:{c:[.75,.19,.025],sl:1,fur:.6,belly:[.9,.86,.8]},[VO]:{c:[.2,.21,.235],sl:1,fur:1,belly:[.5,.51,.54]}};
+SS.forEach(r=>DR[r]=DR[S]);
 // мех: перекрывающиеся ряды с рваным краем
 const furRows=(g,f,rows,n,c,k=1,seed=1)=>{for(let j=0;j<rows;j++){const v1=1-j/rows,v0=1-(j+1.75)/rows,d=(j*7.3+seed)%1,m=.86+.28*((j*.37+seed*.13)%1);g.surf(n*2,3,(u,v)=>{const w=u*n+d+(j%2)*.5,z=Math.abs(((w%1)+1)%1-.5)*2,q=1-v;return f(u,mix(v1,v0-(z-.5)*.55/rows,q),(.003+.014*q*q)*k)},col(c.map(x=>x*m)))}};
 function dress(R,role){const key='dr'+R.id+role;if(memo[key])return memo[key];const o=DR[role],out={};
@@ -25,7 +26,7 @@ function dress(R,role){const key='dr'+R.id+role;if(memo[key])return memo[key];co
  g.surf(64,30,body,col(o.c));
  if(o.fur){const bw=(u,w,d)=>{const a=(u-.5)*TAU,n=ss(w,.86,1);let k=w<0?s.R(a,0)*(1+.5*-w):mix(s.R(a,w),Math.min(s.R(a,1),R.hd.w*.56),n*n);k+=d+.004;return[s.cx+Math.sin(a)*k,s.ya+w*s.h,s.cz+Math.cos(a)*k]};furRows(g,(u,v,d)=>bw(u,mix(-fl,.98,v),d),9,26,o.c,1.1*R.leg/.6);if(o.belly)furRows(g,(u,v,d)=>bw(.5+(u-.5)*.2,mix(.05,.8,v),d+.006),7,6,o.belly,1.1*R.leg/.6,3)}
  if(o.belly&&!o.fur)strip(g,s,-.62,.62,.04,.86,.008,o.belly);
- if(o.br){for(let i=0;i<4;i++)strip(g,s,-.55,.55,.3+i*.15,.335+i*.15,.013,o.br);for(let i=0;i<4;i++)for(const q of[-1,1])g.ball(.008,.008,.006,col(o.br,.1),s.pt(q*.5,.317+i*.15,.018));strip(g,s,-Math.PI,Math.PI,-.0,.055,.008,role===N||role===S?WHT:o.br)}
+ if(o.br){for(let i=0;i<4;i++)strip(g,s,-.55,.55,.3+i*.15,.335+i*.15,.013,o.br);for(let i=0;i<4;i++)for(const q of[-1,1])g.ball(.008,.008,.006,col(o.br,.1),s.pt(q*.5,.317+i*.15,.018));strip(g,s,-Math.PI,Math.PI,-.0,.055,.008,role===N||isS(role)?WHT:o.br)}
  if(o.hem&&role===M)strip(g,s,-1,1,.8,.86,.009,WHT);
  if(o.apron)strip(g,s,-.42,.42,.02,.72,.009,o.apron);
  if(o.sk){const rb=Math.max(R.leg*.47,R.hw+.06),L=R.leg*.5,f=(d)=>(u,v)=>{const a=(u-.5)*TAU,r=mix(s.R(a,0)*1.02,rb,Math.pow(cl(v),.55))+.016*Math.sin(a*13)*v+d;return[s.cx+Math.sin(a)*r,s.ya+.02*s.h-L*v,s.cz+Math.cos(a)*r]};g.surf(72,10,f(0),col(o.sk));const h=f(.003);g.surf(72,2,(u,v)=>h(u,.9+.12*v),col(o.hem));if(o.apron){const q=f(.005);g.surf(24,8,(u,v)=>q(.5+(u-.5)*.16,v*.8),col(o.apron))}}
@@ -39,14 +40,14 @@ function crown(m,r){put(lat('cr'+r,[[r,0],[r*1.12,.55*r]],24),m,GLD,.1,1);for(le
 const triEar=(k,h,w)=>ear('t'+k+h+w,g=>g.grid(2,6,(u,v)=>{const x=(u-.5)*w*(1-v),q=1-(u-.5)**2*4;return[[x,h*v,.05*q*(1-v)],nrm([x*2,.1,1])]}).grid(2,6,(u,v)=>{const x=(.5-u)*w*(1-v),q=1-(u-.5)**2*4;return[[x,h*v,-.06*q*(1-v)],nrm([x*2,.1,-1])]}));
 function earsOf(role,m,u){ // m: верх головы, u: половина ширины
  const sg=[1,-1],E=(s,x,y,z,r)=>RZ(T(m,s*x*u,y*u,z*u),-s*r);
- if(role===K||role===R||role===MY)for(const s of sg){const e=E(s,.82,.5,-.1,.35),c=role===MY?[.42,.4,.43]:GRY;put(ball(.62*u,.68*u,.12*u),e,c,0,.1);put(ball(.42*u,.47*u,.11*u),T(e,0,0,.05*u),PNK,.05,.1)}
+ if(role===K||isR(role)||role===MY)for(const s of sg){const e=E(s,.82,.5,-.1,.35),c=role===MY?[.42,.4,.43]:GRY;put(ball(.62*u,.68*u,.12*u),e,c,0,.1);put(ball(.42*u,.47*u,.11*u),T(e,0,0,.05*u),PNK,.05,.1)}
  if(role===ZA)for(const s of sg){const e=RX(E(s,.42,1.25,-.1,.16+.04*Math.sin(clockT*2.3+s)),-.12+.06*Math.sin(clockT*3));put(ball(.27*u,1.35*u,.13*u),e,[.86,.86,.88],0,.1);put(ball(.15*u,1.05*u,.11*u),T(e,0,0,.05*u),PNK,.05,.1)}
  if(role===LY){put(ball(1.12*u,.5*u,1.12*u),T(m,0,-.1*u,-.1*u),[.1,.42,.09],0,.3);for(const s of sg){const e=E(s,.55,.42,.35,0);put(ball(.42*u,.42*u,.42*u),e,[.13,.5,.11],0,.4);put(ball(.31*u,.31*u,.2*u),T(e,0,.04*u,.27*u),WHT,.12,.6);put(ball(.15*u,.17*u,.1*u),T(e,0,.04*u,.42*u),BLK,0,.9)}}
  if(role===BE)for(const s of sg){const e=E(s,.88,.32,-.1,.4);put(ball(.58*u,.58*u,.26*u),e,[.2,.085,.03],0,.05);put(ball(.35*u,.35*u,.2*u),T(e,0,0,.1*u),[.5,.28,.14],0,.05)}
  if(role===LI||role===VO)for(const s of sg){const e=E(s,.62,-.05,-.05,.18),c=role===LI?[.75,.19,.025]:[.2,.21,.235];put(triEar(role===LI?'l':'v',1.35,.95),SCL(e,u),c,0,.1);put(triEar('in',.85,.55),SCL(T(e,0,.08*u,.06*u),u),role===LI?[.92,.85,.8]:[.5,.42,.42],0,.1);if(role===LI)put(triEar('tip',.42,.3),SCL(T(e,0,.95*u,.03*u),u),BLK,0,.1)}
 }
 function tail(role,m,L){const sw=Math.sin(clockT*3.2);let t=m;
- if(role===K||role===R||role===MY){for(let i=0;i<8;i++){t=RY(RX(t,i?-.16:.5),.2*Math.sin(clockT*3.5-i*.6));put(cap(.0115,.05),RX(t,Math.PI/2),PNK,0,.2);t=T(t,0,0,-.055)}return}
+ if(role===K||isR(role)||role===MY){for(let i=0;i<8;i++){t=RY(RX(t,i?-.16:.5),.2*Math.sin(clockT*3.5-i*.6));put(cap(.0115,.05),RX(t,Math.PI/2),PNK,0,.2);t=T(t,0,0,-.055)}return}
  if(role===ZA){put(ball(.055,.055,.055),T(m,0,.02,-.03),[.88,.88,.9],0,.05);return}
  if(role===LI||role===VO){const c=role===LI?[.75,.19,.025]:[.2,.21,.235],e=role===LI?[.85,.8,.72]:[.045,.045,.05],w=geo('tail'+role,g=>{
    // пушистый хвост: изогнутая ось и ряды меха
@@ -84,8 +85,8 @@ function drawMan(id,role,p,m,g,on){if(DR[role].sk&&!bare){p.oL=Math.max(p.oL,.3)
  const d=dress(R,role),o=DR[role],B=G[R.ti];put(d.t,B,W1,0,o.fur?.02:.12);if(d.a)for(const a of d.a)put(a.g,mul(G[a.i],a.m),W1,0,o.fur?.02:.12);
  if(d.cape)put(d.cape,RX(T(B,0,d.s.ya+d.s.h*.95,0),.06+.22*Math.abs(p.tw)+.05*Math.sin(clockT*2.1)+.12*g.w),W1,0,.1);
  const h=R.hd,u=h.w/2,top=T(G[h.i],h.c[0],h.b[1],h.c[2]),zs=h.d/h.w;
- if(o.sl===1&&(role===N||role===S))for(const s of[1,-1]){const q=T(B,0,0,0),pt=d.s.pt(s*Math.PI/2,.9,.004);put(rbox(.09,.022,.11,.01),T(q,pt[0]-s*.02,pt[1]+.012,pt[2]),GLD,0,1)}
- if(role===N||role===S){const c=role===N?BLK:[.04,.1,.4],q=SCL(T(top,0,-.18*h.h,-.06*u),u,u,u*zs);put(lat('shako',[[1.06,0],[1.2,1.75],[1.26,1.75],[1.26,1.9],[0,1.9]],28),q,c,0,.35);put(lat('band',[[1.1,.05],[1.13,.32]],28),q,GLD,.05,1);put(lat('band2',[[1.21,1.6],[1.24,1.76]],28),q,GLD,.05,1);put(ball(.28,.28,.1),T(q,0,.95,1.13),GLD,.1,1);put(lat('plume',[[.1,0],[.3,.4],[.24,1.1],[0,1.45]],12),T(q,0,1.7,.95),role===N?WHT:RED,.05,.1);put(geo('peak',a=>a.grid(20,3,(x,v)=>{const t=(x-.5)*2.2,k=mix(1.04,1.62,v);return[[Math.sin(t)*k,.04-.16*v*v,Math.cos(t)*k],[0,1,.2]]})),q,BLK,0,.9)}
+ if(o.sl===1&&(role===N||isS(role)))for(const s of[1,-1]){const q=T(B,0,0,0),pt=d.s.pt(s*Math.PI/2,.9,.004);put(rbox(.09,.022,.11,.01),T(q,pt[0]-s*.02,pt[1]+.012,pt[2]),GLD,0,1)}
+ if(role===N||isS(role)){const c=role===N?BLK:[.04,.1,.4],q=SCL(T(top,0,-.18*h.h,-.06*u),u,u,u*zs);put(lat('shako',[[1.06,0],[1.2,1.75],[1.26,1.75],[1.26,1.9],[0,1.9]],28),q,c,0,.35);put(lat('band',[[1.1,.05],[1.13,.32]],28),q,GLD,.05,1);put(lat('band2',[[1.21,1.6],[1.24,1.76]],28),q,GLD,.05,1);put(ball(.28,.28,.1),T(q,0,.95,1.13),GLD,.1,1);put(lat('plume',[[.1,0],[.3,.4],[.24,1.1],[0,1.45]],12),T(q,0,1.7,.95),role===N?WHT:RED,.05,.1);put(geo('peak',a=>a.grid(20,3,(x,v)=>{const t=(x-.5)*2.2,k=mix(1.04,1.62,v);return[[Math.sin(t)*k,.04-.16*v*v,Math.cos(t)*k],[0,1,.2]]})),q,BLK,0,.9)}
  if(role===M){for(const s of[1,-1])put(ball(.62*u,.4*u,.24*u),RZ(T(top,s*.55*u,.12*u,.1*u),s*.35),RED,.03,.3);put(ball(.22*u,.24*u,.28*u),T(top,0,.08*u,.12*u),[.4,.01,.04],0,.3)}
  if(role===K)crown(T(top,0,-.02,0),u*.92);
  if(role===D){const q=SCL(T(top,0,-.1*h.h,-.05*u),u,u,u*Math.min(zs,1.15));put(lat('hat',[[1.95,0],[1.98,.08],[1.1,.12],[1.02,2.1],[1.05,2.2],[0,2.2]],28),q,[.018,.016,.02],0,.5);put(lat('hatb',[[1.11,.14],[1.09,.5]],28),q,PUR,.02,.3)}
@@ -101,8 +102,8 @@ function sabre(R,G){const h=handOf(R),y=h.d,x=nrm(crs(y,Math.abs(y[1])<.9?[0,1,0
 function drawDog(id,role,p,m,g,on){const r=rigDog(id,p,g,m),{R,G}=r,B=G[0];R.links.forEach((l,i)=>{if(l.ni)put(l.g,SCL(G[i],R.q),W1,0,.5)});
  const v=talk(role)?.5+Math.abs(Math.sin(clockT*9)):1;put(rbox(.052,.02,.012,.006),T(B,0,.045,R.bb.b[2]-.012),[.95,.98,1],1.8*v*mix(.15,1,on),0);if(bare)return r;
  const o=DR[role]||{},y=R.bb.b[1],h=T(B,0,y+.002,R.bb.b[2]-.1);
- earsOf(role===K?R_:role,RX(T(h,0,-.012,0),-.1),.085);if(role===K)crown(T(h,0,.0,.0),.062);
+ earsOf(role===K?R:role,RX(T(h,0,-.012,0),-.1),.085);if(role===K)crown(T(h,0,.0,.0),.062);
  tail(role,T(B,0,.03,R.bb.a[2]+.03),.3);
- if(role!==R_){const c=o.cape||o.c;put(geo('dcape'+role,q=>{if(o.fur)furRows(q,(u,w,d)=>{const x=(u-.5)*2,n=nrm([x*2.2*Math.abs(x),1,0]);return[x*.13+n[0]*d*1.6,y+.016-Math.abs(x)**3*.12+n[1]*d*1.6,mix(-.22,.13,w)]},8,13,c,.9);return q.surf(20,12,(u,w)=>{const x=(u-.5)*2,k=.004*Math.sin(u*25);return[x*.128,y+.014-Math.abs(x)**3*.115+k,mix(.13,-.2,w)]},col(c)).surf(20,1,(u,w)=>{const x=(u-.5)*2;return[x*.13,y+.018-Math.abs(x)**3*.117,mix(.135,.115,w)]},col(o.hem||o.belly||GLD))}),B,W1,0,o.fur?.03:.1)}
+ if(!isR(role)){const c=o.cape||o.c;put(geo('dcape'+role,q=>{if(o.fur)furRows(q,(u,w,d)=>{const x=(u-.5)*2,n=nrm([x*2.2*Math.abs(x),1,0]);return[x*.13+n[0]*d*1.6,y+.016-Math.abs(x)**3*.12+n[1]*d*1.6,mix(-.22,.13,w)]},8,13,c,.9);return q.surf(20,12,(u,w)=>{const x=(u-.5)*2,k=.004*Math.sin(u*25);return[x*.128,y+.014-Math.abs(x)**3*.115+k,mix(.13,-.2,w)]},col(c)).surf(20,1,(u,w)=>{const x=(u-.5)*2;return[x*.13,y+.018-Math.abs(x)**3*.117,mix(.135,.115,w)]},col(o.hem||o.belly||GLD))}),B,W1,0,o.fur?.03:.1)}
  return r}
-const R_=R;let bare=false;
+let bare=false;

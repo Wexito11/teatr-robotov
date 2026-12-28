@@ -10,36 +10,16 @@ function castTer(cast){const all=[...GUEST,BE],core=[MY,LY,BE].reduce((m,r)=>m|1
    all.forEach((r,i)=>{const v=TR[r][BOT[c][1]];if(!v||m>>i&1)return;const k=m|1<<i,q=s+v*(core>>i&1?3:1);if(!nw.has(k)||q>nw.get(k)[0])nw.set(k,[q,[...a,r]])});
    if(dog(c)&&a.length-bits(m)<cast.length-need&&(!nw.has(m)||s>nw.get(m)[0]))nw.set(m,[s,[...a,PU]])}best=nw}
  let b=null;for(const[m,v]of best)if((m&core)===core&&bits(m)===need&&(!b||v[0]>b[0]))b=v;return b&&Object.fromEntries(cast.map((c,i)=>[c,b[1][i]]))}
-const say=x=>1+x.length*.075;
-// кулисы: по одной прямой шторе с каждой стороны. WX — внутренний край, WY — на какой глубине висит.
-// За шторой и в проходе роботы прижимают руки, поэтому могут стоять теснее
-// Когда будут размеры зала, достаточно поменять WX: места за шторами и проходы сдвинутся вместе с ней
-const WX=3.6,WY=4.4,KX=WX-2.9,wing=(x,y)=>Math.abs(x)>2+KX&&y>WY;
-const angd=(a,b)=>((b-a+540)%360+360)%360-180;
 function makeTer(roles){
  const here=new Set(Object.values(roles)),G=GUEST.filter(r=>here.has(r)),n=G.length,X={2:[-2.7,-.7],3:[-3.2,-1.3,.6],4:[-3.85,-2,-.15,1.7],5:[-4.14,-2.64,-.8,.97,2.8]}[n],Y=1.9,six=n===5;
- const BF=six?[3.88,3.78]:[3.65,3.1],who=[...G,BE],SCN=[],START={},PATH={},cur={};
+ const BF=six?[3.88,3.78]:[3.65,3.1],who=[...G,BE];
  // проказник (Волчок, без него Лисичка) приходит последним, а до этого бегает за спинами
- const tk=n>2&&[LI,VO].includes(G[n-1])?G[n-1]:null,SL=(s,k)=>[[s*(3.83+KX),5.1],[s*(5.26+KX),5.1],[s*(4.55+KX),6.33]][k],gate=s=>[s*(2.3+KX),4.95],pk=s=>[s*(3+KX),5.02];
- const outw=(s,k)=>[...(k===2?[[s*(3.4+KX),5.75]]:k===1?[[s*(3.9+KX),5.1]]:[]),gate(s)],inw=(s,k)=>[gate(s),...(k===2?[[s*(3.4+KX),5.75]]:k===1?[[s*(3.9+KX),5.1]]:[]),SL(s,k)],OR=[0,2,1];
+ const tk=n>2&&[LI,VO].includes(G[n-1])?G[n-1]:null;
  const sd={[MY]:-1,[BE]:1};G.forEach((r,i)=>{if(i)sd[r]=r===tk?-1:i%2?1:-1});
- const put0=(r,k)=>{const p=SL(sd[r],k);START[r]=[...p,-90];cur[r]=[...p,-90];PATH[r]=[]};put0(MY,0);put0(BE,2);G.forEach((r,i)=>{if(i)put0(r,r===tk?2:i<2?0:1)});
  const ID={[MY]:'idle',[LY]:'proud',[ZA]:'nervous',[LI]:'proud',[VO]:'idle',[BE]:'idle'},WK={[MY]:'walk_tiny',[LY]:'walk_proud',[ZA]:'walk_nervous',[LI]:'walk_proud',[VO]:'trot',[BE]:'stomp'},V={[MY]:1.1,[LY]:.95,[ZA]:1.15,[LI]:1.05,[VO]:1.4,[BE]:.65};
- // одна сцена: f получает команды go (идти по точкам), turn (повернуться), act (движение), ln (реплика)
- const scene=(o,f)=>{const m={},pa={};for(const r of who){m[r]=[[0,ID[r]]];pa[r]=[]}const l=[];
-  const act=(r,t,c)=>{const q=m[r];while(q.length&&q[q.length-1][0]>=t-.05)q.pop();q.push([+t.toFixed(2),c])};
-  const turn=(r,t,h,v=200)=>{const c=cur[r],e=t+Math.max(.25,Math.abs(angd(c[2],h))/v);pa[r].push([t,...c],[e,c[0],c[1],h]);c[2]=h;return e};
-  const go=(r,t0,pts,{v=V[r],end=-90,face,mv=WK[r],then=ID[r],a=1.8}={})=>{const c=cur[r],K=pa[r],P=[[c[0],c[1]],...pts],S=[[...P[0],0]];
-   for(let i=0;i<P.length-1;i++){const A=P[Math.max(0,i-1)],B=P[i],C=P[i+1],D=P[Math.min(P.length-1,i+2)],k=Math.max(4,Math.ceil(Math.hypot(C[0]-B[0],C[1]-B[1])/.1));for(let j=1;j<=k;j++){const u=j/k,q=[0,1].map(z=>.5*(2*B[z]+(C[z]-A[z])*u+(2*A[z]-5*B[z]+4*C[z]-D[z])*u*u+(3*B[z]-A[z]-3*C[z]+D[z])*u**3)),p=S[S.length-1];S.push([...q,p[2]+Math.hypot(q[0]-p[0],q[1]-p[1])])}}
-   const L=S[S.length-1][2],ta=Math.min(v/a,Math.sqrt(L/a)),T=L/(a*ta)+ta,N=Math.ceil(T/.12);let t=t0,h=c[2],i=0;K.push([t,...c]);act(r,t0,mv);
-   const pos=s=>{while(i<S.length-2&&S[i+1][2]<s)i++;const p=S[i],q=S[i+1],u=cl((s-p[2])/(q[2]-p[2]||1));return[mix(p[0],q[0],u),mix(p[1],q[1],u),Math.atan2(q[1]-p[1],q[0]-p[0])/D2R]};
-   const d0=face??pos(.05)[2];i=0;if(Math.abs(angd(h,d0))>60){t+=Math.abs(angd(h,d0))/280;h=d0;K.push([t,c[0],c[1],h])}
-   for(let j=1;j<=N;j++){const x=T*j/N,s=x<ta?a*x*x/2:x>T-ta?L-a*(T-x)**2/2:a*ta*(x-ta/2),p=pos(s);h+=cl(angd(h,face??p[2]),-28,28);K.push([t+x,p[0],p[1],h,1])}
-   t+=T;const p=pts[pts.length-1];cur[r]=[p[0],p[1],h];if(end!==null&&Math.abs(angd(h,end))>2)t=turn(r,t,end,260);if(then)act(r,t-.2,then);return t};
-  const ln=(t,r,x)=>{l.push([+t.toFixed(1),r,x]);return t+say(x)};
-  const s={b:.5,...o,m,l};f({go,turn,act,ln,m,pa,s});l.sort((a,b)=>a[0]-b[0]);SCN.push(s);for(const r of who){pa[r].sort((a,b)=>a[0]-b[0]);PATH[r].push(pa[r])}};
+ const{SCN,START,PATH,cur,put0,scene}=hod(who,ID,WK,V),put1=(r,k)=>put0(r,SL(sd[r],k));put1(MY,0);put1(BE,2);G.forEach((r,i)=>{if(i)put1(r,r===tk?2:i<2?0:1)});
  const DAY={amb:[.3,.3,.28],key:[.82,.78,.68],sp:[.95,.9,.78],scr:[.55,.75,.6]},EVE={amb:[.3,.22,.2],key:[1,.75,.55],sp:[1.15,.85,.6],scr:[.85,.5,.35]},DARK={amb:[.11,.12,.18],key:[.32,.36,.55],sp:[.8,.85,1.1],scr:[.2,.24,.4]},BLUE={amb:[.17,.18,.27],key:[.45,.5,.8],sp:[1,.95,.95],scr:[.25,.32,.6]};
- const peek=s=>s<0?'peek_left':'peek_right',hush={face:-90,v:.9,mv:'sneak'};
+ const hush=hush_;
  // 1. пустой домик: Мышка выглядывает, прячется, выглядывает снова и выходит
  scene({n:'Пустой домик',art:'house',lit:0,...DAY},({go,turn,act,ln,s})=>{
   ln(.6,TX,'Посреди поля стоял теремок. Дверь открыта, а внутри — никого!');
@@ -134,7 +114,6 @@ function stageUp(){const x=PL_.make(roles);({SC,START,PATH}=x);SPEC=x.spec||PL_.
 function at(k,t){const z=SPEC(k,t);if(z)return z;
  const a=TRK[k];let i=1,j=a.length-1;while(i<j){const c=i+j>>1;if(a[c][0]<t)i=c+1;else j=c}const p=a[i-1],q=a[i],u=q[0]>p[0]?cl((t-p[0])/(q[0]-p[0])):1,w=q[4]?u:ss(u);let d=((q[3]-p[3]+540)%360+360)%360-180;return[mix(p[1],q[1],w),mix(p[2],q[2],w),p[3]+d*w]}
 const has=x=>x===TX||x===ALL||Object.values(roles).includes(x);
-const heard=(s,l)=>PL_===TER||l[1]!==R||has(R);
-const lineAt=t=>{const s=SC[scene(t)],lt=t-s.t;for(let i=s.l.length-1;i>=0;i--){const l=s.l[i];if(lt>=l[0])return lt<l[0]+ldur(s,i)&&heard(s,l)?l:null}return null};
+const lineAt=t=>{const s=SC[scene(t)],lt=t-s.t;for(let i=s.l.length-1;i>=0;i--){const l=s.l[i];if(lt>=l[0])return lt<l[0]+ldur(s,i)?l:null}return null};
 const ldur=(s,i)=>Math.min(1+s.l[i][2].length*.075,(s.l[i+1]?.[0]??s.d)-s.l[i][0]-.1);
 const scene=t=>{let i=SC.length-1;while(i&&SC[i].t>t)i--;return i};

@@ -16,6 +16,7 @@ import numpy as np
 
 KADR = 2          # в ролик идёт каждый второй шаг управления: 50 / 2 = 25 кадров/с
 W, H = 1280, 720
+UNOS = 1.5        # м
 
 
 def runner(repo, politika):
@@ -60,7 +61,8 @@ class Rolik:
 
 
 def odno(run, imya, rolik):
-    """Проигрывает движение и возвращает (секунд до падения или None, ошибка в см, уход с места в см)."""
+    """Проигрывает движение и возвращает (секунд до падения или None, ошибка в см, уход с места в см).
+    Падением считается и то, что робота унесло дальше UNOS метров от образца."""
     run.motion_name = imya
     ob, dlina = run.obs_builder, run.motions.length(imya)
     with open(os.devnull, "w") as t, contextlib.redirect_stdout(t):
@@ -70,7 +72,8 @@ def odno(run, imya, rolik):
             run.step_once()
             ref = run.motions.frame(imya, run.frame)
             m = ob.termination_metrics(run.data, ref)
-            if upal is None and (run.terminated_at is not None or m["anchor_pos_z"] > 0.25 or m["anchor_ori"] > 0.8):
+            dal = np.linalg.norm(run.data.qpos[:2] - ref["qpos"][:2])
+            if upal is None and (run.terminated_at is not None or m["anchor_pos_z"] > 0.25 or m["anchor_ori"] > 0.8 or dal > UNOS or not np.isfinite(dal)):
                 upal = (i + 1) * run.dt_control
             osh.append(np.linalg.norm(ob.reanchored_reference(run.data, ref) - run.data.xpos[ob.body_ids], axis=1).mean())
             if rolik and i % KADR == 0:

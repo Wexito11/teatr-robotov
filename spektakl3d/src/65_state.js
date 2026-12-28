@@ -5,7 +5,7 @@ const setRoles=c=>{roles=assign(c);stageUp();slot()};
 function slot(){slots={};let n=1;for(const id in roles)slots[id]=PATH[roles[id]]?roles[id]:'E'+n++}
 const lit={};
 const world=(k,tt)=>{const[x,y,a]=at(k,tt);return[x,-y,(a+90)*D2R]};
-const offst=(id,tt)=>PL_===TER&&(([x,y])=>wing(x,y)&&Math.abs(x)>WX+.45)(at(slots[id],tt)); // стоит за шторой
+const offst=(id,tt)=>(([x,y])=>wing(x,y)&&Math.abs(x)>WX+.45)(at(slots[id],tt)); // стоит за шторой
 const spot=(id,tt,p=poseAt(id,tt))=>{const[x,z,a]=world(slots[id],tt),q=p.sx*(dog(id)?.35:BOT[id][3]/1.8);return[x+Math.cos(a)*q,z-Math.sin(a)*q,a]};
 const CAMS={dir:['Режиссёр'],pub:['Зал'],lado:['Сбоку'],alto:['Сверху']};
 const DANCE=/dance|waltz|trepak|horovod|build/;let shotK='',shotA=0;
@@ -13,13 +13,14 @@ function camera(asp,dt){
  const f=32*D2R,fit=5.05/(Math.tan(f/2)*asp),i=scene(t);let a=0,e=.12,d=Math.max(fit+2.6,10.6),c=[0,1.75,-3.8];
  if(!calm&&(cam==='pub'||cam==='dir'))a=.09*Math.sin(clockT*.13);
  let key=cam;
- if(cam==='dir'){const lt=t-SC[i].t,al0=Object.keys(roles),al1=al0.filter(x=>!offst(x,t)),all=al1.length?al1:al0,l=sayNow,pe=PL_===TER&&al0.find(x=>/^peek/.test(moveName(roles[x],t))),who=l&&all.find(x=>roles[x]===l[1]);let ids=null,wide=1.5;
-  if(PL_===TER&&SC[i].alone&&lt>SC[i].alone){ids=all.filter(x=>roles[x]===BE);wide=3.2;key='alone'}
+ if(cam==='dir'){const lt=t-SC[i].t,al0=Object.keys(roles),al1=al0.filter(x=>!offst(x,t)),all=al1.length?al1:al0,l=sayNow,pe=al0.find(x=>/^peek/.test(moveName(roles[x],t))),who=l&&all.find(x=>roles[x]===l[1]);let ids=null,wide=1.5;const all0=SC[i].wide&&SC[i].wide.some(([a,b])=>lt>a&&lt<b);
+  if(all0)key='wide'+i;
+  else if(SC[i].alone&&lt>SC[i].alone){ids=all.filter(x=>roles[x]===BE);wide=3.2;key='alone'}
   else if(who){ids=[who];key='s'+l[0]+i;wide=1.9}
   else if(pe&&!SC[i].steps){ids=[pe];key='pe'+pe;wide=2.9}
-  else if(PL_===TER&&/flee|sneak/.test(all.map(x=>moveName(roles[x],t)).join())){key='run'+i}
-  else if(SC[i].fight&&lt>2.5&&lt<26){const n=Math.floor(lt/3.6)%3;key='b'+n;if(n<2)ids=all.filter(x=>roles[x]===N||roles[x]===K);wide=n?1.3:2;a=n?-.5:.35}
-  else{const dn=all.filter(x=>DANCE.test(moveName(roles[x],t))),n=Math.floor(lt/4)%4;key='d'+n+i;if(dn.length>1){ids=n===2?dn.filter(x=>(SC[i].duo||[]).includes(roles[x])):dn;if(!ids.length)ids=dn;a=[0,-.38,.3,.12][n];wide=n===2?1.5:n?1.7:2.4}else{key='p'+i;ids=PL_===TER&&n%2?all:null;wide=2.2}}
+  else if(!SC[i].fight&&/flee|sneak/.test(all.map(x=>moveName(roles[x],t)).join())){key='run'+i}
+  else if(SC[i].fight&&lt>SC[i].fight[0]&&lt<SC[i].fight[1]){const n=Math.floor(lt/3.6)%3;key='b'+n;if(n<2)ids=all.filter(x=>roles[x]===N||roles[x]===K);wide=n?1.3:2;a=n?-.5:.35}
+  else{const dn=all.filter(x=>DANCE.test(moveName(roles[x],t))),n=Math.floor(lt/4)%4;key='d'+n+i;if(dn.length>1){ids=n===2?dn.filter(x=>(SC[i].duo||[]).includes(roles[x])):dn;if(!ids.length)ids=dn;a=[0,-.38,.3,.12][n];wide=n===2?1.5:n?1.7:2.4}else{key='p'+i;ids=n%2?all:null;wide=2.2}}
   if(ids){const L=ids.map(x=>({p:spot(x,t),h:Math.max(dog(x)?.8:BOT[x][3]*1.2,.9)})),xs=L.map(q=>q.p[0]),w=Math.max(...xs)-Math.min(...xs)+wide,h=Math.max(...L.map(q=>q.h));c=[(Math.max(...xs)+Math.min(...xs))/2,h*.47,L.reduce((s,q)=>s+q.p[1],0)/L.length];d=Math.max(w/2/(Math.tan(f/2)*asp),h*(who?.72:.85)/Math.tan(f/2))+.7;e=.07;if(who){const q=((L[0].p[2]+Math.PI)%TAU+TAU)%TAU-Math.PI;if(key!==shotK){const a0=cl(q*.55,-.75,.75),ot=all.filter(x=>x!==who).map(x=>[spot(x,t),dog(x)?.35:.45]);let b=[99];for(const o of[0,.3,-.3,.6,-.6,.9,-.9,1.2,-1.2]){const A=a0+o,ex=c[0]+d*Math.sin(A),ez=c[2]+d*Math.cos(A);let w=Math.abs(o)+(Math.abs(A)>1.15?1:0);for(const[p,r]of ot){const u=cl(((p[0]-ex)*(c[0]-ex)+(p[1]-ez)*(c[2]-ez))/(d*d));const z=Math.hypot(ex+(c[0]-ex)*u-p[0],ez+(c[2]-ez)*u-p[1]);if(z<r&&u<.93)w+=3}if(w<b[0])b=[w,A]}shotA=b[1]}a=shotA}if(!calm)a+=.12*Math.sin(clockT*.35)}}
  if(key!==shotK){shotK=key;dt=0}
  if(cam==='lado'){a=.62;e=.2;d=Math.max(fit*.8+1,9.5);c=[0,1.2,-3.6]}
@@ -35,8 +36,8 @@ function frame(dt){
  Q=[];const sP=[],sT=[],sC=[],sc=mx('sp'),ids=Object.keys(roles);
  ids.forEach((id,n)=>{const r=roles[id],p=poseAt(id,t),[x,z,a]=world(slots[id],t),m=RY(T(I(),x,0,z),a+p.turn),R=RM[BOT[id][1]];
   const Mv=q=>LOUD.test(q)?.1:1,[sa,si]=step(r,t);let on=mix(si?Mv(sa[si-1][2]):.1,Mv(sa[si][2]),ss((t-sa[si][0])/.9));if(offst(id,t))on=0;lit[id]=on;if(R)(dog(id)?drawDog:drawMan)(id,r,p,m,gait(slots[id],t,dog(id)?.36:R.leg),on);
-  const hy=BOT[id][3]*.5;sP.push(cl(x*.7,-4,4),5.2,-2.2+4.4*ss(-z,2,-1)*0);sT.push(x,hy,z);const v=r===K||r===R?[1.15,.55,.5]:[1,1,1];sC.push(...sc.map((q,j)=>q*v[j]*on*1.0))});
- if(PL_===TER)Q.push([wings,I(),[1,1,1],0,.05]);
+  const hy=BOT[id][3]*.5;sP.push(cl(x*.7,-4,4),5.2,-2.2+4.4*ss(-z,2,-1)*0);sT.push(x,hy,z);const v=r===K||isR(r)?[1.15,.55,.5]:[1,1,1];sC.push(...sc.map((q,j)=>q*v[j]*on*1.0))});
+ Q.push([wings,I(),[1,1,1],0,.05]);
  while(sP.length<18){sP.push(0,5,0);sT.push(0,0,0);sC.push(0,0,0)}
  let la=null;const all=P=>{la=null;const ro=P===P1;for(const o of Q){const G=o[0];gl.uniformMatrix4fv(P.u.M,false,o[1]);if(ro){gl.uniform3fv(P.u.col,o[2]);gl.uniform1f(P.u.em,o[3]);if(!G.t)gl.vertexAttrib4f(3,o[4]>.95?.85:0,o[4]>.95?.32:.92-.62*o[4],1,1)}if(la!==G.a){la=G.a;gl.bindVertexArray(la)}gl.drawElements(gl.TRIANGLES,G.n,G.t||gl.UNSIGNED_INT,G.o||0)}};
  const mat=(m,r)=>gl.vertexAttrib4f(3,m,r,1,1);
@@ -60,5 +61,5 @@ function labels(){const box=$('tags'),cw=cv.clientWidth,ch=cv.clientHeight,ps=[]
  for(const id in roles){let e=tags[id];if(!e){e=tags[id]=document.createElement('b');box.append(e)}if(e.dataset.r!==roles[id]){e.dataset.r=roles[id];e.textContent=roles[id]+' ';const q=document.createElement('i');q.textContent=BOT[id][0].replace(/^(Unitree|AgiBot|EngineAI|Noetix) /,'');e.append(q);e.w=0}
   if(!e.w)e.w=e.offsetWidth;const[x,z]=spot(id,t),y=dog(id)?.85:BOT[id][3]*1.2+.12,v=[0,1,3].map(r=>VP[r]*x+VP[4+r]*y+VP[8+r]*z+VP[12+r]);const p={t:talk(roles[id]),e,x:cl((v[0]/v[2]*.5+.5)*cw,e.w/2+4,cw-e.w/2-4),y:(.5-v[1]/v[2]*.5)*ch,o:.35+.65*lit[id]};
   for(let n=0;n<4;n++)for(const q of ps)if(Math.abs(q.x-p.x)<(q.e.w+e.w)/2+4&&Math.abs(q.y-p.y)<24)p.y=q.y-25;ps.push(p)}
- for(const p of ps){p.e.style.transform=`translate(${p.x-p.e.w/2}px,${p.y-22}px)`;p.e.style.opacity=p.o<.36&&PL_===TER?0:p.o;p.e.className=p.t?'on':''}}
+ for(const p of ps){p.e.style.transform=`translate(${p.x-p.e.w/2}px,${p.y-22}px)`;p.e.style.opacity=p.o<.36?0:p.o;p.e.className=p.t?'on':''}}
 

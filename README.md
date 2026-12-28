@@ -17,8 +17,8 @@
 
 | «Теремок» | «Щелкунчик» |
 | :---: | :---: |
-| ![Медведь выглядывает из-за шторы, а остальные его не видят](docs/img/teremok.jpg) | ![Страна сладостей в «Щелкунчике»](docs/img/shchelkunchik.jpg) |
-| Сказка о том, что большой не обижает, а кто сломал, тот чинит | Маша, Щелкунчик и Мышиный король, который под конец просится на праздник |
+| ![Медведь выглядывает из-за шторы, а остальные его не видят](docs/img/teremok.jpg) | ![Мышиный король стоит за спиной у Маши, Щелкунчик ещё спит](docs/img/shchelkunchik.jpg) |
+| Сказка о том, что большой не обижает, а кто сломал, тот чинит | Зал кричит «Сзади!», хлопками заряжает Щелкунчика, а Король под конец просится на праздник |
 
 ## Попробовать
 
@@ -37,10 +37,10 @@ python3 director.py                   # выбрать роботов и пол�
 
 | | Робот | Движений | Обучение | Запуск на роботе |
 | :---: | --- | :---: | --- | --- |
-| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | Первые 47 движений, 4 часа. Прыжки впереди | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | Первая политика сломалась от слишком долгого обучения, учим заново с лучшего сохранения | Есть программа, ещё не пробовали |
 | <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 71 | В симуляции выдержал первые 47, прыжки впереди | Есть программа, ещё не пробовали |
-| <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 71 | Прошло первое, результат разбираем | |
-| <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 71 | Прошло первое, результат разбираем | |
+| <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 71 | В симуляции выдержал все движения, точность 98 из 100 | |
+| <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 71 | В симуляции выдержал все движения, точность 99 из 100 | |
 | <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 71 | Готово к запуску | |
 | <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 71 | Готово к запуску | |
 | <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 71 | Готово к запуску | |
@@ -58,14 +58,14 @@ python3 director.py                   # выбрать роботов и пол�
 Обучить X2 одной командой, когда сервер уже создан:
 
 ```bash
-CHASOV=4 VYKL=1 bash yandex.sh uchit x2      # учить четыре часа, потом выключить сервер
+CHASOV=4 VYKL=1 bash yandex.sh pusk x2      # учить четыре часа, потом выключить сервер
 ```
 
 ## Что где лежит
 
 ```text
 spektakl3d/      3D-постановка: index.html для показа, src/ и build.py для правок
-director.py      роли, метки, сигналы; teremok.json: расписание «Теремка»
+director.py      роли, метки, сигналы; teremok.json и shchelkunchik.json: расписания
 lico.py          эмоции на экране AgiBot X2
 repliki.csv      реплики для озвучки
 motions/         движения в суставах каждого робота
