@@ -17,7 +17,7 @@
 
 | «Теремок» | «Щелкунчик» |
 | :---: | :---: |
-| ![Медведь выглядывает из-за шторы, а остальные его не видят](docs/img/teremok.jpg) | ![Страна сладостей в «Щелкунчике»](docs/img/shchelkunchik.jpg) |
+| ![Хоровод в «Теремке»](docs/img/teremok.jpg) | ![Страна сладостей в «Щелкунчике»](docs/img/shchelkunchik.jpg) |
 | Сказка о том, что большой не обижает, а кто сломал, тот чинит | Маша, Щелкунчик и Мышиный король, который под конец просится на праздник |
 
 ## Попробовать
@@ -37,14 +37,14 @@ python3 director.py                   # выбрать роботов и пол�
 
 | | Робот | Движений | Обучение | Запуск на роботе |
 | :---: | --- | :---: | --- | --- |
-| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | Идёт первое, пока без прыжков | Есть программа, ещё не пробовали |
-| <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 71 | В симуляции выдержал первые 47, прыжки впереди | Есть программа, ещё не пробовали |
-| <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 71 | Готово к запуску | |
-| <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 71 | Готово к запуску | |
-| <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 71 | Не начато | |
-| <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 71 | Не начато | |
-| <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 71 | Не начато | |
-| <img src="docs/img/robot_go2.jpg" width="70" alt="Unitree Go2"> | **Unitree Go2** ×3 | 53 | Не начато | |
+| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 53 | Идёт первое, пока без новых прыжков | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 53 | В симуляции выдержал первые 47, прыжки впереди | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 53 | Готово к запуску | |
+| <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 53 | Готово к запуску | |
+| <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 53 | Не начато | |
+| <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 53 | Не начато | |
+| <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 53 | Не начато | |
+| <img src="docs/img/robot_go2.jpg" width="70" alt="Unitree Go2"> | **Unitree Go2** ×3 | 40 | Не начато | |
 
 ## Инструкции
 

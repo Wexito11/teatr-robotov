@@ -157,23 +157,6 @@ MOVES = {
     'side_jumps': 'прыгает из стороны в сторону',
     'high_kick': 'бьёт ногой по воздуху',
     'squat_dance': 'танцует вприсядку',
-    'peek_left': 'выглядывает влево',
-    'peek_right': 'выглядывает вправо',
-    'wave_kids': 'машет детям',
-    'pose_star': 'красуется: рука вверх',
-    'proud': 'гордо стоит, рука на поясе',
-    'nervous': 'волнуется, переминается',
-    'walk_tiny': 'быстро семенит',
-    'walk_proud': 'гордо шагает',
-    'walk_nervous': 'идёт, озираясь',
-    'trot': 'бежит вприпрыжку',
-    'flee': 'убегает, подняв руки',
-    'freeze': 'замирает',
-    'scold': 'грозит пальцем',
-    'dance_oops': 'поворачивается не туда',
-    'alone': 'стоит один, опустив голову',
-    'shy_big': 'смущённо мнётся',
-    'carry': 'несёт бревно',
     'dance_step': 'танцует: шаг в сторону и хлопок',
     'dance_robot': 'танцует: «робот» руками',
     'dance_wave': 'танцует: волна',
@@ -273,40 +256,13 @@ def ter_at(path, t):
     return tuple(path[-1][1:])
 
 
-# Кулисы «Теремка»: за шторой и в проходе роботы прижимают руки, поэтому им хватает 65% свободного радиуса
-KULISY_X, KULISY_Y, KULISY_K, KULISY_KRAY = 2.7, 4.4, 0.65, 6.7
-
-
-def ter_check(roles, plan, step=0.5, dopusk=0.04):
-    """Расстояния на всём спектакле. dopusk — округление пути в teremok.json."""
+def ter_check(roles, plan, step=0.5):
     bad, t = [], 0.0
-    track = {rid: iter_path(plan["path"][role]) for rid, role in roles.items()}
     while t <= plan["duration"]:
-        here = {rid: track[rid](t) for rid in roles}
-        wing = {rid: abs(p[0]) > KULISY_X and p[1] > KULISY_Y for rid, p in here.items()}
-        for a, b in itertools.combinations(here, 2):
-            need = (ROBOTS[a][2] + ROBOTS[b][2]) * (KULISY_K if wing[a] or wing[b] else 1)
-            d = math.dist(here[a][:2], here[b][:2])
-            if d < need - dopusk:
-                bad.append(f"{t:.1f} с: {a} и {b}: {d:.2f} м, нужно {need:.2f} м")
-        for rid, (x, y, _) in here.items():
-            r, edge = (ROBOTS[rid][2] * KULISY_K, KULISY_KRAY) if wing[rid] else (ROBOTS[rid][2], STAGE_W / 2)
-            if abs(x) + r > edge + dopusk or y - r < -dopusk or y + r > STAGE_D + 2 * dopusk:
-                bad.append(f"{t:.1f} с: {rid}: выходит за край сцены")
+        here = {rid: ter_at(plan["path"][role], t) for rid, role in roles.items()}
+        bad += [f"{t:.1f} с: {p}" for p in check(here)]
         t += step
     return bad
-
-
-def iter_path(path):
-    """То же, что ter_at, но быстрее: время в запросах только растёт."""
-    i = 0
-
-    def at(t):
-        nonlocal i
-        while i < len(path) - 2 and path[i + 1][0] < t:
-            i += 1
-        return ter_at(path[i:i + 2], t) if len(path) > 1 else tuple(path[0][1:])
-    return at
 
 
 def ter_show(roles, plan):
