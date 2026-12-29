@@ -4,6 +4,7 @@ __pycache__/
 
 # результаты обучения: большие файлы, хранить в Releases или на диске
 rezultat_*
+rezultaty
 *.pt
 *.onnx
 *.npz

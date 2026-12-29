@@ -37,13 +37,13 @@ python3 director.py                   # выбрать роботов и пол�
 
 | | Робот | Движений | Обучение | Запуск на роботе |
 | :---: | --- | :---: | --- | --- |
-| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | Первая политика сломалась от слишком долгого обучения, учим заново с лучшего сохранения | Есть программа, ещё не пробовали |
-| <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 71 | В симуляции выдержал первые 47, прыжки впереди | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | В симуляции выдержал все движения, средняя ошибка 2,4 см | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 71 | В симуляции выдержал все движения, точность 99 из 100 | Есть программа, ещё не пробовали |
 | <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 71 | В симуляции выдержал все движения, точность 98 из 100 | |
 | <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 71 | В симуляции выдержал все движения, точность 99 из 100 | |
-| <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 71 | Готово к запуску | |
-| <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 71 | Готово к запуску | |
-| <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 71 | Готово к запуску | |
+| <img src="docs/img/robot_t800.jpg" width="70" alt="EngineAI T800"> | **EngineAI T800** | 71 | В симуляции выдержал все движения, точность 97 из 100 | |
+| <img src="docs/img/robot_bumi.jpg" width="70" alt="Noetix Bumi"> | **Noetix Bumi** | 71 | В симуляции выдержал все движения, точность 97 из 100 | |
+| <img src="docs/img/robot_booster.jpg" width="70" alt="Booster T1"> | **Booster** (показан T1) | 71 | В симуляции выдержал все движения, точность 99 из 100 | |
 | <img src="docs/img/robot_go2.jpg" width="70" alt="Unitree Go2"> | **Unitree Go2** ×3 | 53 | Не начато | |
 
 ## Инструкции

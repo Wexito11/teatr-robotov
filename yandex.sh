@@ -9,6 +9,7 @@
 #   CHASOV=4 VYKL=1 bash yandex.sh uchit x2   # то же через SSH, с терминалом сервера. Другие команды и настройки как у oblako.sh
 #   bash yandex.sh vojti             # открыть терминал сервера
 #   bash yandex.sh zabrat            # скачать результаты в эту папку
+#   bash yandex.sh papka /media/я/Диск/teatr   # хранить архивы результатов на другом диске
 #   bash yandex.sh stop              # остановить: платится только диск
 #   bash yandex.sh udalit            # удалить сервер вместе с диском
 #
@@ -21,6 +22,8 @@ CORES=8; DISK=100; SVOI_RAM="${RAM:-}"
 read -ra ZONES <<<"${ZONES:-ru-central1-a}"   # для kvoty и sozdat, можно несколько через пробел
 ZAKRYTY=" ru-central1-b "   # Yandex отвечает, что зона недоступна
 NET_KARTY=""   # где Yandex ответил, что такой карты не бывает: туда больше не стучимся
+ARH="$KIT"            # где лежат архивы результатов, другую папку задаёт команда papka
+PAPKAF="$HOME/.teatr_papka"
 LOG="$KIT/yandex_log.txt"   # полные ответы Yandex на попытки создать сервер
 KEY="$HOME/.ssh/teatr_yandex"
 SSH=(-i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/teatr_yandex_hosts" -o ConnectTimeout=15 -o ServerAliveInterval=10
@@ -44,7 +47,7 @@ cena() {  # cena <карта> <1 = прерываемая>: рублей в ча
 karta "${GPU:=t4i}"
 say() { printf '\n== %s\n' "$*"; }
 die() { echo "СТОП: $*" >&2; exit 1; }
-usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 da() { local a; read -rp "$1 [да/нет] " a || a=""; case "$a" in да|Да|ДА|д|y|Y|yes) return 0 ;; *) echo "Отменено."; return 1 ;; esac; }
 
 SET='DeadlineExceeded|Unavailable|deadline exceeded|connection re|no such host|i/o timeout|TLS handshake|network is unreachable'
@@ -202,7 +205,7 @@ nadezhno() {  # команда на сервере; при обрыве связ
   return 255
 }
 
-FAYLY=(--exclude=./.venv --exclude='./rezultat_*' --exclude='*.zip' --exclude=./yandex_log.txt --exclude=./.git --exclude=./.github --exclude=./docs --exclude=./tests --exclude=./spektakl3d --exclude=__pycache__)
+FAYLY=(--exclude=./.venv --exclude='./rezultat_*' --exclude=./rezultaty --exclude='*.zip' --exclude=./yandex_log.txt --exclude=./.git --exclude=./.github --exclude=./docs --exclude=./tests --exclude=./spektakl3d --exclude=__pycache__)
 versiya() { tar -C "$KIT" "${FAYLY[@]}" --sort=name --mtime=@0 --owner=0 --group=0 -cf - . | md5sum | cut -c1-32; }
 obnovit() {  # если комплект на компьютере новее, чем на сервере, загружает его
   local tam; tam=$(nadezhno "cat $RD/.versiya 2>/dev/null || echo net" | tail -1) || die "связь с сервером пропала"
@@ -383,17 +386,17 @@ so_sklada() {  # скачивает из хранилища то, чего ещ�
   local k f n t u i spisok rc=0; spisok=$(iz_sklada spisok) || return 1
   while read -r k f n t; do
     [[ "$f" =~ ^rezultat_[A-Za-z0-9_]+[.]tar[.]gz$ && "$n" =~ ^[0-9]+$ && "$t" =~ ^[0-9]+$ ]] || continue
-    if [ "$k" = prodolzhenie ]; then [ "$(stat -c '%s %Y' "$KIT/$f" 2>/dev/null || true)" != "$n $t" ] || continue   # у этого файла имя всегда одно
-    else [ "$(stat -c %s "$KIT/$f" 2>/dev/null || echo 0)" != "$n" ] || continue; fi
+    if [ "$k" = prodolzhenie ]; then [ "$(stat -c '%s %Y' "$ARH/$f" 2>/dev/null || true)" != "$n $t" ] || continue   # у этого файла имя всегда одно
+    else [ "$(stat -c %s "$ARH/$f" 2>/dev/null || echo 0)" != "$n" ] || continue; fi
     echo "$f, $((n / 1048576 + 1)) МБ"
     for i in 1 2 3 4 5 6; do
-      u=$(ssylka GET "$k" 3600) && curl -f -C - --connect-timeout 20 --progress-bar -o "$KIT/$f.chast" "$u" </dev/null || true
-      [ "$(stat -c %s "$KIT/$f.chast" 2>/dev/null || echo 0)" != "$n" ] || break
-      [ "$i" != 6 ] || { rm -f "$KIT/$f.chast"; echo "$f не скачался, повторите команду позже"; rc=2; continue 2; }
-      [ "$(stat -c %s "$KIT/$f.chast" 2>/dev/null || echo 0)" -lt "$n" ] || rm -f "$KIT/$f.chast"   # остаток от другого файла
+      u=$(ssylka GET "$k" 3600) && curl -f -C - --connect-timeout 20 --progress-bar -o "$ARH/$f.chast" "$u" </dev/null || true
+      [ "$(stat -c %s "$ARH/$f.chast" 2>/dev/null || echo 0)" != "$n" ] || break
+      [ "$i" != 6 ] || { rm -f "$ARH/$f.chast"; echo "$f не скачался, повторите команду позже"; rc=2; continue 2; }
+      [ "$(stat -c %s "$ARH/$f.chast" 2>/dev/null || echo 0)" -lt "$n" ] || rm -f "$ARH/$f.chast"   # остаток от другого файла
       sleep "${PAUZA:-5}"
     done
-    touch -d "@$t" "$KIT/$f.chast"; mv "$KIT/$f.chast" "$KIT/$f"
+    touch -d "@$t" "$ARH/$f.chast"; mv "$ARH/$f.chast" "$ARH/$f"
   done <<<"$spisok"
   return "$rc"
 }
@@ -524,10 +527,10 @@ po_ssylke() {  # скачивает результаты по HTTP; 1, если 
   local u l f n; u="http://$IP/$(taina)/"
   for n in 1 2 3 4 5 6; do l=$(curl -sfm 15 "$u") && break; [ "$n" = 6 ] && return 1; sleep "${PAUZA:-10}"; done
   for f in $(grep -oE 'href="rezultat_[A-Za-z0-9_.]+"' <<<"$l" | cut -d'"' -f2) zhurnal.txt; do
-    if [ "$f" = zhurnal.txt ]; then ! grep -q rezultat_zhurnal <<<"$l" || continue; curl -sf -o "$KIT/rezultat_zhurnal.txt" "$u$f" || true; continue; fi
+    if [ "$f" = zhurnal.txt ]; then ! grep -q rezultat_zhurnal <<<"$l" || continue; curl -sf -o "$ARH/rezultat_zhurnal.txt" "$u$f" || true; continue; fi
     n=$(curl -sfI "$u$f" | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
-    [ "$(stat -c %s "$KIT/$f" 2>/dev/null || echo 0)" != "$n" ] || continue
-    echo "$f"; rm -f "$KIT/$f"; curl -f --retry 10 --retry-all-errors --progress-bar -o "$KIT/$f" "$u$f" || return 1
+    [ "$(stat -c %s "$ARH/$f" 2>/dev/null || echo 0)" != "$n" ] || continue
+    echo "$f"; rm -f "$ARH/$f"; curl -f --retry 10 --retry-all-errors --progress-bar -o "$ARH/$f" "$u$f" || return 1
   done
 }
 
@@ -546,9 +549,9 @@ for a in sys.stdin.read().split():
         elif s: print(f"  {a}: " + "; ".join(s.splitlines()[:2]))
         else: print(f"  {a}")
     except (OSError, EOFError, ValueError, KeyError, tarfile.TarError): print(f"  {a}: файл повреждён, удалите его и повторите zabrat")
-' "$KIT"
+' "$ARH"
 }
-arhivy() { (cd "$KIT" && stat -c '%n %s %Y' rezultat_*.tar.gz 2>/dev/null | sort) || true; }
+arhivy() { (cd "$ARH" && stat -c '%n %s %Y' rezultat_*.tar.gz 2>/dev/null | sort) || true; }
 cherez_sklad() {  # просит сервер при включении отправить результаты в хранилище и ждёт их
   local n; v_metadannye ":"; [ -n "${BUCKET:-}" ] || return 1
   if [ "$(pole status <<<"$J")" = RUNNING ]; then yc compute instance restart "$NAME" >/dev/null; est; else vklyuchit; fi
@@ -565,7 +568,7 @@ s_servera() {  # прямое подключение: по ссылке или �
   command -v rsync >/dev/null || die "нет программы rsync. Установка: sudo apt install -y rsync"
   e=$(mktemp)
   for n in $(seq 15); do
-    rc=0; rsync -tP --timeout=60 -e "ssh $(printf '%q ' "${SSH[@]}")" "yc-user@$IP:$RD/rezultat_*" "$KIT/" 2> >(tee "$e" >&2) || rc=$?
+    rc=0; rsync -tP --timeout=60 -e "ssh $(printf '%q ' "${SSH[@]}")" "yc-user@$IP:$RD/rezultat_*" "$ARH/" 2> >(tee "$e" >&2) || rc=$?
     sleep 0.2
     [ "$rc" != 0 ] || break
     if grep -q "No such file" "$e"; then rc=0; break; fi
@@ -575,8 +578,39 @@ s_servera() {  # прямое подключение: по ссылке или �
   done
   rm -f "$e"; [ "$rc" = 0 ] || die "скачать не получилось, но файлы на сервере целы. Попробуйте другую сеть, например интернет с телефона, и повторите"
 }
+pishetsya() { [ -d "$1" ] && : 2>/dev/null >"$1/.proba_zapisi" && rm -f "$1/.proba_zapisi"; }
+arh() {  # находит папку для архивов, выбранную командой papka
+  local p; p=$(cat "$PAPKAF" 2>/dev/null || true); [ -n "$p" ] || return 0
+  [ -d "$p" ] || die "папка $p не найдена. Скорее всего, диск не подключён: откройте его один раз в «Файлах» и повторите. Хранить архивы снова рядом со скриптом: bash yandex.sh papka \"$KIT\""
+  pishetsya "$p" || die "в папку $p нельзя писать. Если это диск Windows, загрузите Windows, отключите «Быстрый запуск», выключите компьютер полностью и повторите"
+  ARH="$p"; ln -sfn "$ARH" "$KIT/rezultaty"
+}
+papka() {  # papka <папка>: переносит туда архивы и дальше скачивает туда же. Без папки показывает, где архивы сейчас
+  local p="${1:-}" d f n=0
+  if [ -n "$p" ]; then
+    mkdir -p "$p" 2>/dev/null || die "не получилось создать папку $p. Проверьте, что диск подключён: откройте его в «Файлах»"
+    p="$(cd "$p" && pwd)"; pishetsya "$p" || die "в папку $p нельзя писать. Если это диск Windows, загрузите Windows, отключите «Быстрый запуск», выключите компьютер полностью и повторите"
+    f=$(cat "$PAPKAF" 2>/dev/null || true); if [ -n "$f" ] && [ -d "$f" ]; then ARH="$f"; fi
+    for d in "$KIT" "$ARH"; do
+      [ "$d" != "$p" ] || continue
+      for f in "$d"/rezultat_*.tar.gz "$d"/rezultat_zhurnal.txt; do
+        [ -f "$f" ] || continue
+        if [ -e "$p/${f##*/}" ]; then
+          if cmp -s "$f" "$p/${f##*/}"; then rm -f "$f"; else echo "${f##*/} там уже есть и отличается, оставляю оба"; fi
+          continue
+        fi
+        echo "Переношу ${f##*/}"
+        if cp --preserve=timestamps "$f" "$p/${f##*/}.chast" && cmp -s "$f" "$p/${f##*/}.chast"; then mv "$p/${f##*/}.chast" "$p/${f##*/}"; rm -f "$f"; n=$((n + 1))
+        else rm -f "$p/${f##*/}.chast"; die "${f##*/} не перенёсся, он остался в $d. Проверьте свободное место"; fi
+      done
+    done
+    ARH="$p"; if [ "$p" = "$KIT" ]; then rm -f "$PAPKAF" "$KIT/rezultaty"; else echo "$p" >"$PAPKAF"; ln -sfn "$p" "$KIT/rezultaty"; fi
+    echo "Перенесено архивов: $n"
+  else arh; fi
+  echo "Архивы лежат в $ARH, свободно там $(df -h --output=avail "$ARH" | tail -1 | tr -d ' ')"
+}
 zabrat() {  # сначала хранилище, потом сам сервер
-  local bylo novye st; vhod; bylo=$(arhivy); sklad sozdat || true
+  local bylo novye st; arh; vhod; bylo=$(arhivy); sklad sozdat || true
   [ -z "${BUCKET:-}" ] || so_sklada || true
   if [ "$bylo" = "$(arhivy)" ]; then
     est || die "сервера $NAME нет, а в хранилище ничего нового"
@@ -594,10 +628,10 @@ zabrat() {  # сначала хранилище, потом сам сервер
     fi
   fi
   novye=$(comm -13 <(echo "$bylo") <(arhivy) | cut -d' ' -f1)
-  if [ -n "$novye" ]; then say "Скачано в $KIT"; itogi <<<"$novye"
+  if [ -n "$novye" ]; then say "Скачано в $ARH"; itogi <<<"$novye"
   else
     echo "Новых результатов пока нет."
-    if [ -f "$KIT/rezultat_zhurnal.txt" ]; then say "Последние строки журнала обучения"; tail -c 6000 "$KIT/rezultat_zhurnal.txt" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b[()][A-Z0-9]//g' | tr '\r' '\n' | grep -v '^[[:space:]]*$' | tail -12; fi
+    if [ -f "$ARH/rezultat_zhurnal.txt" ]; then say "Последние строки журнала обучения"; tail -c 6000 "$ARH/rezultat_zhurnal.txt" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b[()][A-Z0-9]//g' | tr '\r' '\n' | grep -v '^[[:space:]]*$' | tail -12; fi
   fi
   if [ -n "$VKLYUCHIL" ]; then
     if da "Сервер включался только для скачивания. Выключить его снова?"; then yc compute instance stop "$NAME" >/dev/null; echo "Сервер выключен, платится только диск. Удалить совсем: bash yandex.sh udalit"; return; fi
@@ -629,5 +663,6 @@ case "${1:-}" in
   uchit) shift; uchit "$@" ;;
   pusk) shift; pusk "$@" ;;
   hod) hod ;;
+  papka) papka "${2:-}" ;;
   *) usage ;;
 esac
