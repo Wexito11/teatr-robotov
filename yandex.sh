@@ -326,13 +326,13 @@ nastroit() {  # комплект, драйвер, перезагрузка, пр
     [ -n "$novyi" ] && [ "$novyi" != "$boot" ] || die "сервер не вернулся после перезагрузки. $dalshe"
   fi
   nadezhno "bash $RD/oblako.sh proverka" || die "сервер не прошёл проверку. $dalshe"
-  say "Готово. Обучение X2: CHASOV=4 VYKL=1 bash yandex.sh uchit x2. Обучение G1: bash yandex.sh uchit vse"
+  say "Готово. Обучение X2: CHASOV=4 VYKL=1 bash yandex.sh uchit x2. Обучение G1: CHASOV=4 VYKL=1 bash yandex.sh uchit g1"
   napomnit
 }
 
 proverit_zadanie() {  # проверяет параметры обучения, настройки складывает в ZADANIE
   local a v; ZADANIE=""; for a in "$@"; do [[ "$a" =~ ^[a-z0-9_]+(:[0-9.]+)?$ ]] || die "непонятный параметр $a"; done
-  case "$1" in x2|vse|r1|h2|t800|t1|bumi|odno|ochered) ;; *) die "учить можно x2, vse, r1, h2, t800, t1, bumi, odno или ochered, а не $1" ;; esac
+  case "$1" in x2|g1|vse|r1|h2|t800|t1|bumi|odno|ochered) ;; *) die "учить можно x2, g1, vse, r1, h2, t800, t1, bumi, odno или ochered, а не $1" ;; esac
   [[ "${CHASOV:-1}" =~ ^[0-9]+([.][0-9]+)?$ ]] || die "CHASOV — это число часов, например 4 или 0.5"
   for v in CHASOV VYKL ITER ENVS ZANOVO DOP ONNX; do [ -z "${!v:-}" ] || ZADANIE+="$v=$(printf %q "${!v}") "; done
 }
@@ -341,7 +341,7 @@ uchit() {
   local cmd; proverit_zadanie "$@"; cmd="$ZADANIE"
   vhod; adres
   if ! drayver_rabotaet; then say "Сервер ещё не настроен, заканчиваю настройку"; nastroit; fi
-  if nadezhno "pgrep -f 'oblako[.]sh (x2|vse|odno|r1|h2|t800|t1|bumi|ochered)'" >/dev/null; then
+  if nadezhno "pgrep -f 'oblako[.]sh (x2|g1|vse|odno|r1|h2|t800|t1|bumi|ochered)'" >/dev/null; then
     die "на сервере уже идёт обучение. Посмотреть: bash yandex.sh vojti"
   fi
   obnovit
@@ -362,7 +362,7 @@ taina() { [ -s "$WEBF" ] || { mkdir -p "$HOME/.ssh"; (umask 077; od -An -N12 -tx
 ekran() { yc_chitat compute instance get-serial-port-output "$NAME" 2>/dev/null | tr '\r' '\n' | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' || true; }
 
 # Хранилище Yandex: сервер кладёт туда результаты, компьютер забирает. Прямая связь между ними не нужна.
-SVEZHEE="spisok zhurnal x2 vse r1 h2 t800 t1 bumi odno prodolzhenie"   # что сервер может туда положить
+SVEZHEE="spisok zhurnal x2 g1 vse r1 h2 t800 t1 bumi odno prodolzhenie prodolzhenie_g1"   # что сервер может туда положить
 sklad() {  # закрытое хранилище этого каталога, имя в BUCKET. sklad sozdat: создать, если его ещё нет
   local f; [ -z "${BUCKET:-}" ] || return 0
   f=$(yc config get folder-id 2>/dev/null) || f=""; [ -n "$f" ] || return 1
@@ -386,7 +386,7 @@ so_sklada() {  # скачивает из хранилища то, чего ещ�
   local k f n t u i spisok rc=0; spisok=$(iz_sklada spisok) || return 1
   while read -r k f n t; do
     [[ "$f" =~ ^rezultat_[A-Za-z0-9_]+[.]tar[.]gz$ && "$n" =~ ^[0-9]+$ && "$t" =~ ^[0-9]+$ ]] || continue
-    if [ "$k" = prodolzhenie ]; then [ "$(stat -c '%s %Y' "$ARH/$f" 2>/dev/null || true)" != "$n $t" ] || continue   # у этого файла имя всегда одно
+    if [[ "$k" = prodolzhenie* ]]; then [ "$(stat -c '%s %Y' "$ARH/$f" 2>/dev/null || true)" != "$n $t" ] || continue   # у этого файла имя всегда одно
     else [ "$(stat -c %s "$ARH/$f" 2>/dev/null || echo 0)" != "$n" ] || continue; fi
     echo "$f, $((n / 1048576 + 1)) МБ"
     for i in 1 2 3 4 5 6; do

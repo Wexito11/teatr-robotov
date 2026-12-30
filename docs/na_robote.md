@@ -17,9 +17,10 @@
 | Робот | Чем запускать | Что нужно |
 | --- | --- | --- |
 | Unitree G1 | [unitree_rl_mjlab](https://github.com/unitreerobotics/unitree_rl_mjlab), раздел Real Deployment. Политика из `odno` | Версия G1 EDU |
+| Unitree G1 | [loco-mujoco-real](https://github.com/robfiras/loco-mujoco-real/tree/main/deployment/g1). Папка `politika/` из `g1` | Версия G1 EDU с 29 суставами, unitree_sdk2_python |
 | AgiBot X2 Ultra | [loco-mujoco-real](https://github.com/robfiras/loco-mujoco-real/tree/main/deployment/x2). Папка `politika/` из `x2` | X2 Ultra, ROS 2 Humble, AimDK |
 
-Политики из `vse`, `r1` и `h2` нужны для проверки в симуляции, на настоящих роботов их не ставить.
+Политики из `vse`, `r1`, `h2`, `t800`, `t1` и `bumi` нужны для проверки в симуляции, на настоящих роботов их не ставить.
 
 ## Какой у вас X2
 

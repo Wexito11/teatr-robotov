@@ -1,8 +1,8 @@
-"""Движения AgiBot X2 из CSV в формат, на котором учит loco-mujoco-real.
+"""Движения AgiBot X2 или Unitree G1 из CSV в формат, на котором учит loco-mujoco-real.
 
-  python dvizheniya.py <папка с CSV> <файл с именами суставов> <куда сохранить>
+  python dvizheniya.py <папка с CSV> <файл с именами суставов> <куда сохранить> [X2UltraReal или G1Real]
 
-Запускает oblako.sh на сервере. Каждое движение проигрывается один раз в модели X2 Ultra,
+Запускает oblako.sh на сервере. Каждое движение проигрывается один раз в модели робота,
 чтобы записать положения всех частей тела: по ним потом считается точность.
 """
 import sys
@@ -12,7 +12,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 FPS = 30.0
-ENV = "X2UltraReal"
+ENV = sys.argv[4] if len(sys.argv) > 4 else "X2UltraReal"
 
 
 def proizvodnaya(x, dt):
@@ -42,7 +42,7 @@ def main():
     papka, sustavy, kuda = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     import jax.numpy as jnp
     import mujoco
-    import lmj_real  # noqa: F401  добавляет модель X2UltraReal
+    import lmj_real  # noqa: F401  добавляет модели X2UltraReal и G1Real
     from loco_mujoco import LocoEnv
     from loco_mujoco.core.trajectory import Trajectory, TrajectoryData, TrajectoryInfo, TrajectoryModel
     from loco_mujoco.datasets.humanoids.LAFAN1.load import extend_motion
@@ -56,7 +56,7 @@ def main():
     net = [n for n in imena[1:] if n not in v_csv]
     if net:
         raise SystemExit(f"В движениях нет суставов {net}")
-    stolbcy = [v_csv.index(n) for n in imena[1:]]  # голова в CSV есть, а в этой модели закреплена
+    stolbcy = [v_csv.index(n) for n in imena[1:]]  # у X2 голова в CSV есть, а в этой модели закреплена
     kuda.mkdir(parents=True, exist_ok=True)
     spisok = sorted(papka.glob("*.csv"))
     kadrov = 0

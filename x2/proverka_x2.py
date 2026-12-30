@@ -1,6 +1,6 @@
-"""Проверка обученного AgiBot X2 в симуляции MuJoCo: каждое движение от начала до конца.
+"""Проверка обученного AgiBot X2 или Unitree G1 в симуляции MuJoCo: каждое движение от начала до конца.
 
-  python proverka_x2.py <папка loco-mujoco-real> <папка politika> <куда писать> [--video]
+  python proverka_x2.py <папка loco-mujoco-real> <папка politika> <куда писать> [--video] [--imya "Unitree G1"]
 
 Пишет proverka.txt и, с --video, папку video с роликом на каждое движение.
 Полупрозрачный робот в ролике показывает образец.
@@ -91,6 +91,7 @@ def main():
     ap.add_argument("politika", type=Path)
     ap.add_argument("kuda", type=Path)
     ap.add_argument("--video", action="store_true")
+    ap.add_argument("--imya", default="AgiBot X2 Ultra")
     a = ap.parse_args()
     a.kuda.mkdir(parents=True, exist_ok=True)
     run = runner(a.repo, a.politika)
@@ -118,7 +119,7 @@ def main():
         itog.append((imya, *r))
         print(f"  {imya:<16}" + ("выдержал" if r[0] is None else f"упал на {r[0]:.1f} с") + f", ошибка {r[1]:.1f} см", flush=True)
     upali = [x for x in itog if x[1] is not None]
-    s = [f"AgiBot X2 Ultra, проверка в симуляции: {len(itog) - len(upali)} из {len(itog)} движений выдержал до конца",
+    s = [f"{a.imya}, проверка в симуляции: {len(itog) - len(upali)} из {len(itog)} движений выдержал до конца",
          f"Средняя ошибка положения частей тела: {np.mean([x[2] for x in itog]):.1f} см", "",
          f"{'движение':<18}{'итог':<18}{'ошибка, см':>12}{'ушёл с места, см':>19}"]
     for imya, upal, osh, uhod in sorted(itog, key=lambda x: (x[1] is None, x[0])):

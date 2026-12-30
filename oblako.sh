@@ -4,17 +4,18 @@
 #   bash oblako.sh drayver          # поставить драйвер NVIDIA на чистую Ubuntu (Yandex Cloud)
 #   bash oblako.sh proverka         # подходит ли сервер
 #   bash oblako.sh x2               # AgiBot X2 Ultra: одна политика на все движения
-#   bash oblako.sh vse              # Unitree G1: одна политика на все движения (BlinkMimic)
+#   bash oblako.sh g1               # Unitree G1: то же и тем же кодом, политику можно запускать на роботе
+#   bash oblako.sh vse              # Unitree G1: быстрая проверка в симуляции, одна политика на все движения (BlinkMimic)
 #   bash oblako.sh t800             # то же для других роботов: r1, h2 (Unitree), t800 (EngineAI), t1 (Booster), bumi (Noetix)
 #   bash oblako.sh ochered x2 vse t800   # учить по очереди, потом выключить сервер. Идущее обучение дождётся конца
 #   bash oblako.sh hod              # посмотреть, как идёт обучение
 #   bash oblako.sh odno talk        # Unitree G1: одно движение кодом Unitree, для запуска на роботе
 #   bash oblako.sh odno talk 23     # то же для G1 с 23 суставами
 #
-# Сколько часов учить: CHASOV=4 bash oblako.sh x2. Без CHASOV: x2 учится 3 часа, vse около получаса, остальные по полтора часа.
+# Сколько часов учить: CHASOV=4 bash oblako.sh x2. Без CHASOV: x2 и g1 учатся 3 часа, vse около получаса, остальные по полтора часа.
 # В очереди можно задать время каждому: bash oblako.sh ochered x2:4 vse:1 t800
 # VYKL=1: выключить сервер через 5 минут после окончания, даже если была ошибка.
-# Если x2 или odno прервали, та же команда продолжит с последнего сохранения. Начать заново: ZANOVO=1
+# Если x2, g1 или odno прервали, та же команда продолжит с последнего сохранения. Начать заново: ZANOVO=1
 # Запускайте внутри tmux, чтобы обрыв связи не остановил обучение.
 # Нужны Ubuntu 22.04 или новее, драйвер NVIDIA и около 40 ГБ на диске.
 # Результат: архив rezultat_*.tar.gz рядом с этим файлом. Скачайте его и удалите сервер.
@@ -29,13 +30,13 @@ CSVX2="$KIT/motions/csv/agibot_x2_ultra"
 BLINK_COMMIT=d264658      # версии, по которым написан этот скрипт
 MJLAB_COMMIT=9a8e131
 LMR_COMMIT=dc9c4d0
-LMR_DATA=2026-12-01       # пакеты Python для X2 берём не новее этой даты
+LMR_DATA=2026-12-01       # пакеты Python для X2 и G1 берём не новее этой даты
 DRIVER_PKG=nvidia-driver-580-server   # ветка 580 с долгой поддержкой, подходит для CUDA 12.8
 PCI="${PCI:-/sys/bus/pci/devices}"
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
 say() { printf '\n== %s\n' "$*"; }
 die() { echo "СТОП: $*" >&2; exit 1; }
-usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 
 paket() {  # установка пакетов без вопросов; ждёт, если Ubuntu в это время обновляется сама
   $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get -o DPkg::Lock::Timeout=600 "$@"
@@ -197,12 +198,14 @@ proba() {  # proba <робот>: всё скачать и проверить м�
   (cd "$b" && PYTHONPATH=src nice -n 15 uv run python "$KIT/blink/proverka_modeli.py" "$1" "$(csv_robota "$1")")
 }
 
-idet_obuchenie() { pgrep -f '^bash ([^ ]*/)?oblako\.sh (x2|vse|odno|r1|h2|t800|t1|bumi)( |$)' >/dev/null || pgrep -f 'train_supermimic\.py|blinkmimic\.(train|evaluate)' >/dev/null; }
+idet_obuchenie() { pgrep -f '^bash ([^ ]*/)?oblako\.sh (x2|g1|vse|odno|r1|h2|t800|t1|bumi)( |$)' >/dev/null || pgrep -f 'train_supermimic\.py|blinkmimic\.(train|evaluate)' >/dev/null; }
 
 hod() {  # как идёт обучение сейчас, ничего не трогает
-  local x="$WORK/x2_obuchenie/popytka.txt" l
+  local x l
+  x=$(ls -t "$WORK"/{x2,g1}_obuchenie/popytka.txt 2>/dev/null | head -1) || true
   if [ -s "$x" ]; then
-    say "AgiBot X2, последнее изменение $(date -r "$x" '+%d.%m %H:%M')"
+    l=$(basename "$(dirname "$x")"); l="${l%%_*}"
+    say "${l^^}, последнее изменение $(date -r "$x" '+%d.%m %H:%M')"
     l=$(tr '\r' '\n' <"$x" | grep -aE '^it +[0-9]' || true)
     if [ -n "$l" ]; then echo "$l" | awk 'NR==1' ; echo "…"; echo "$l" | tail -n 4; echo "return — оценка за движение, length — сколько шагов робот держится. Оба числа должны расти."
     else tail -n 3 "$x"; fi
@@ -220,11 +223,11 @@ ochered() {  # ochered x2:4 vse r1: новые модели проверить �
   fi
   exec > >(tee -a "$KUDA/rezultat_ochered.txt") 2>&1
   for r in "$@"; do
-    [[ "$r" =~ ^[a-z0-9]+(:[0-9]+([.][0-9]+)?)?$ ]] && { [ "${r%%:*}" = x2 ] || [ "${r%%:*}" = vse ] || uchim_blink "${r%%:*}"; } \
-      || die "в очередь можно поставить x2, vse, ${BLINK// /, }, со временем или без: x2:4. Непонятно: $r"
+    [[ "$r" =~ ^[a-z0-9]+(:[0-9]+([.][0-9]+)?)?$ ]] && { [[ "${r%%:*}" =~ ^(x2|g1|vse)$ ]] || uchim_blink "${r%%:*}"; } \
+      || die "в очередь можно поставить x2, g1, vse, ${BLINK// /, }, со временем или без: x2:4. Непонятно: $r"
   done
   for r in "$@"; do
-    case "${r%%:*}" in x2|vse) gotovy+=("$r"); continue ;; esac   # эти уже учились, проверять нечего
+    case "${r%%:*}" in x2|g1|vse) gotovy+=("$r"); continue ;; esac   # эти уже учились, проверять нечего
     if CHASOV="" VYKL="" bash "$KIT/oblako.sh" proba "${r%%:*}"; then gotovy+=("$r"); else echo "ВНИМАНИЕ: ${r%%:*} проверку не прошёл, в очередь не ставлю. Ошибка выше."; fi
   done
   [ ${#gotovy[@]} -gt 0 ] || die "учить некого. Идущее обучение это не трогает"
@@ -303,7 +306,7 @@ odno() {
   say "Готово: $out"
 }
 
-popravka_x2() {  # добавляет в цикл обучения остановку по времени и по Ctrl+C, плавное снижение скорости обучения к концу
+popravka_sm() {  # добавляет в цикл обучения остановку по времени и по Ctrl+C, плавное снижение скорости обучения к концу
   # и возврат к лучшему сохранению, если оценка обвалилась
   if grep -q TEATR_KONEC "$1/training/supermimic.py" && ! grep -q OTKAT "$1/training/supermimic.py"; then git -C "$1" checkout -q -- training/supermimic.py; fi
   python3 - "$1/training/supermimic.py" <<'PY' || die "код loco-mujoco-real изменился, правка для остановки по времени не подошла"
@@ -351,13 +354,18 @@ print("Остановка по времени на месте.")
 PY
 }
 
-x2() {
-  local chasov="${CHASOV:-3}" m="$WORK/loco_mujoco_real" dv="$WORK/x2_dvizheniya" run="$WORK/x2_obuchenie" gotov="$KUDA/rezultat_x2_prodolzhenie.tar.gz"
+supermimic() {  # supermimic <x2|g1>: одна политика на все движения, которую можно запускать на роботе
+  local r="$1" imya sreda sustavy csv
+  case "$r" in
+    x2) imya="AgiBot X2 Ultra"; sreda=X2UltraReal; csv="$CSVX2"; sustavy=agibot_x2_ultra ;;
+    g1) imya="Unitree G1"; sreda=G1Real; csv="$CSV29"; sustavy=unitree_g1_29dof ;;
+  esac
+  local chasov="${CHASOV:-3}" m="$WORK/loco_mujoco_real" dv="$WORK/${r}_dvizheniya" run="$WORK/${r}_obuchenie" gotov="$KUDA/rezultat_${r}_prodolzhenie.tar.gz"
   local ck mem envs konec popytka=0 rc f puti="" out arhiv kadrov luchshee nabor dop=()
   proverka; mkdir -p "$WORK"
-  say "Скачиваю код обучения X2 и зависимости (несколько гигабайт)"
+  say "Скачиваю код обучения $imya и зависимости (несколько гигабайт)"
   skachat robfiras/loco-mujoco-real "$m" "$LMR_COMMIT"
-  popravka_x2 "$m"
+  popravka_sm "$m"
   paket install -y -qq libgl1 libglib2.0-0
   cd "$m"
   [ -d .venv ] || uv venv -q --python 3.12 .venv
@@ -366,10 +374,10 @@ x2() {
   uv pip install --exclude-newer "$LMR_DATA" "loco-mujoco>=1.2.0,<1.3" "jax[cuda12]<=0.10.1,!=0.10.0" -e .
   loco-mujoco-add-variable --name LOCOMUJOCO_CUSTOM_ROBOT_CONF_PATH --value "$m/lmj_real/smpl_robot_confs"
   JAX_PLATFORMS=cuda python -c 'import jax; print("Видеокарта для JAX:", jax.devices()[0].device_kind)' || die "JAX не видит видеокарту, ошибка выше"
-  say "Готовлю движения X2"
-  JAX_PLATFORMS=cpu python "$KIT/x2/dvizheniya.py" "$CSVX2" "$KIT/motions/joints/agibot_x2_ultra.txt" "$dv"
-  kadrov=$(cat "$CSVX2"/*.csv | wc -l); kadrov=$(((kadrov * 5 / 3 + 5000) / 1000 * 1000))   # в CSV 30 кадров в секунду, при обучении 50
-  for f in "$CSVX2"/*.csv; do puti+=",$dv/$(basename "$f" .csv).lmj.npz"; done
+  say "Готовлю движения $imya"
+  JAX_PLATFORMS=cpu python "$KIT/x2/dvizheniya.py" "$csv" "$KIT/motions/joints/$sustavy.txt" "$dv" "$sreda"
+  kadrov=$(cat "$csv"/*.csv | wc -l); kadrov=$(((kadrov * 5 / 3 + 5000) / 1000 * 1000))   # в CSV 30 кадров в секунду, при обучении 50
+  for f in "$csv"/*.csv; do puti+=",$dv/$(basename "$f" .csv).lmj.npz"; done
 
   if [ -n "${ZANOVO:-}" ] && [ -d "$run" ]; then mv "$run" "${run}_do_$(date +%m%d_%H%M%S)"; fi
   mkdir -p "$run"; ck="$run/SuperMimicJax_saved.pkl"; luchshee="$run/SuperMimicJax_best.pkl"
@@ -377,21 +385,21 @@ x2() {
   # продолжаем с лучшего сохранения, а не с последнего: последнее могло быть испорчено
   if [ -e "$luchshee" ]; then echo "Продолжаю с лучшего сохранения, его оценка $(cut -c1-5 "$run/best_return.txt" 2>/dev/null || echo неизвестна)"; cp "$luchshee" "$ck"; fi
   # другие движения — другая оценка, лучшее считаем заново
-  nabor=$(cd "$CSVX2" && ls | md5sum | cut -c1-12); [ "$(cat "$run/nabor" 2>/dev/null)" = "$nabor" ] || rm -f "$run/best_return.txt"; echo "$nabor" >"$run/nabor"
+  nabor=$(cd "$csv" && ls | md5sum | cut -c1-12); [ "$(cat "$run/nabor" 2>/dev/null)" = "$nabor" ] || rm -f "$run/best_return.txt"; echo "$nabor" >"$run/nabor"
   mem=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1)
   envs=2048; [ "$mem" -ge 20000 ] || envs=1024; [ "$mem" -lt 40000 ] || envs=4096
   envs="${ENVS:-$envs}"; [ ! -e "$ck" ] || envs=$(cat "$run/razmer" 2>/dev/null || echo "$envs")
   case "$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1)" in [0-7].*) dop+=(experiment.net_dtype=float32) ;; esac
   konec=$(awk -v n="$(date +%s)" -v h="$chasov" 'BEGIN{printf "%.0f", n + h * 3600}')
-  say "Обучение X2: $(ls "$CSVX2"/*.csv | wc -l) движений, $chasov ч, закончится около $(date -d "@$konec" +%H:%M) по часам сервера"
+  say "Обучение $imya: $(ls "$csv"/*.csv | wc -l) движений, $chasov ч, закончится около $(date -d "@$konec" +%H:%M) по часам сервера"
   echo "Первая строка «it ... return ...» появится минут через 5–15, пока видеокарта готовит программу."
   echo "Ctrl+C остановит обучение после сохранения, это до нескольких минут."
   trap 'echo; echo "Останавливаю обучение"' INT
   while :; do
     popytka=$((popytka + 1)); rc=0; echo "$envs" >"$run/razmer"; rm -f "$run/config.yaml"
-    JAX_PLATFORMS=cuda PYTHONUNBUFFERED=1 TEATR_KONEC="$konec" python training/x2/train_supermimic.py "hydra.run.dir=$run" \
+    JAX_PLATFORMS=cuda PYTHONUNBUFFERED=1 TEATR_KONEC="$konec" python "training/$r/train_supermimic.py" "hydra.run.dir=$run" \
       experiment.task_factory.params.lafan1_dataset_conf=null "+experiment.task_factory.params.custom_dataset_conf={paths:[${puti#,}]}" \
-      "experiment.env_params.th_params.max_n_trajs=$(ls "$CSVX2"/*.csv | wc -l)" "experiment.env_params.th_params.max_n_samples=$kadrov" \
+      "experiment.env_params.th_params.max_n_trajs=$(ls "$csv"/*.csv | wc -l)" "experiment.env_params.th_params.max_n_samples=$kadrov" \
       "experiment.num_envs=$envs" "experiment.env_params.naconmax=$((envs * 70000 / 2048))" "experiment.imag_batch_size=$((envs / 2))" \
       experiment.iterations_per_chunk=500 "experiment.seed=$popytka" "experiment.max_iterations=${ITER:-600000}" experiment.keep_every_steps=0 "${dop[@]}" 2>&1 \
       | tee -i "$run/popytka.txt" || rc=$?
@@ -410,15 +418,15 @@ x2() {
   if [ -e "$luchshee" ]; then ck="$luchshee"; say "Беру лучшее сохранение, оценка $(cut -c1-5 "$run/best_return.txt" 2>/dev/null)"; fi
   [ -e "$ck" ] || die "обучение не дошло до первого сохранения, ошибка выше"
 
-  out="$WORK/x2_itog"; rm -rf "$out"; mkdir -p "$out"
+  out="$WORK/${r}_itog"; rm -rf "$out"; mkdir -p "$out"
   say "Сохраняю политику для MuJoCo и робота"
   JAX_PLATFORMS=cpu python deployment/export_bundle.py --checkpoint "$ck" --output "$out/politika" | tee "$out/eksport.txt"
   JAX_PLATFORMS=cpu python deployment/validate_bundle.py --bundle "$out/politika" --checkpoint "$ck" >>"$out/eksport.txt" 2>&1 \
     && echo "Сверка с обучением прошла." || echo "ВНИМАНИЕ: сверка политики с обучением не прошла, подробности в eksport.txt. На робота такую политику не ставить."
   say "Проверка: каждое движение от начала до конца, с видео"
-  MUJOCO_GL=egl python "$KIT/x2/proverka_x2.py" "$m" "$out/politika" "$out" --video || echo "Проверка прервалась, политика при этом сохранена."
+  MUJOCO_GL=egl python "$KIT/x2/proverka_x2.py" "$m" "$out/politika" "$out" --video --imya "$imya" || echo "Проверка прервалась, политика при этом сохранена."
   cp "$run/metrics.csv" "$run/zhurnal.txt" "$out/" 2>/dev/null || true
-  arhiv="$KUDA/rezultat_x2_$(date +%m%d_%H%M).tar.gz"
+  arhiv="$KUDA/rezultat_${r}_$(date +%m%d_%H%M).tar.gz"
   tar -czf "$arhiv" -C "$out" .
   tar -czf "$gotov.tmp" -C "$run" --transform "s/$(basename "$ck")/SuperMimicJax_saved.pkl/" "$(basename "$ck")" razmer && mv "$gotov.tmp" "$gotov"
   say "Готово: $arhiv"
@@ -436,8 +444,9 @@ otpravit() {  # кладёт результаты в хранилище Yandex �
       zhurnal) a="${ZHURNAL:-$(ls -t "$KUDA"/rezultat_*.txt 2>/dev/null | head -1)}" || true
         if [ -s "$a" ]; then tail -c 400000 "$a" >"$nov.zh"; curl -sf -m 120 --retry 3 -o /dev/null -T "$nov.zh" "$u" || true; rm -f "$nov.zh"; fi; continue ;;
       prodolzhenie) a="$KUDA/rezultat_x2_prodolzhenie.tar.gz" ;;
+      prodolzhenie_g1) a="$KUDA/rezultat_g1_prodolzhenie.tar.gz" ;;
       odno) for f in $(ls -t "$KUDA"/rezultat_*_[0-9]*.tar.gz 2>/dev/null); do   # самое свежее одиночное движение
-          case "$(basename "$f")" in rezultat_x2_*|rezultat_vse_*|rezultat_r1_*|rezultat_h2_*|rezultat_t800_*|rezultat_t1_*|rezultat_bumi_*) ;; *) a="$f"; break ;; esac
+          case "$(basename "$f")" in rezultat_x2_*|rezultat_g1_*|rezultat_vse_*|rezultat_r1_*|rezultat_h2_*|rezultat_t800_*|rezultat_t1_*|rezultat_bumi_*) ;; *) a="$f"; break ;; esac
         done ;;
       *) a=$(ls -t "$KUDA/rezultat_${k}"_[0-9]*.tar.gz 2>/dev/null | head -1) || true ;;
     esac
@@ -464,7 +473,7 @@ itog() {  # отправляет результаты, а при VYKL=1 ещё �
   exit "$rc"
 }
 
-case "${1:-}" in x2|vse|odno|r1|h2|t800|t1|bumi)
+case "${1:-}" in x2|g1|vse|odno|r1|h2|t800|t1|bumi)
   [[ "${CHASOV:-1}" =~ ^[0-9]+([.][0-9]+)?$ ]] && awk -v h="${CHASOV:-1}" 'BEGIN{exit !(h>0)}' || die "CHASOV — это число часов, например 4 или 0.5"
   $SUDO shutdown -c >/dev/null 2>&1 || true   # отменить выключение, назначенное прошлым обучением
   trap itog EXIT ;;
@@ -472,7 +481,7 @@ esac
 case "${1:-}" in
   drayver) drayver ;;
   proverka) proverka ;;
-  x2) x2 ;;
+  x2|g1) supermimic "$1" ;;
   vse) vse g1 ;;
   r1|h2|t800|t1|bumi) vse "$1" ;;
   proba) proba "${2:-}" ;;
