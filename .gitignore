@@ -1,5 +1,9 @@
 # окружения и кэш
 .venv/
+.repetitsiya/
+kamera.json
+mjmodel.xml
+MUJOCO_LOG.TXT
 __pycache__/
 
 # результаты обучения: большие файлы, хранить в Releases или на диске

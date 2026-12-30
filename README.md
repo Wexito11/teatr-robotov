@@ -37,7 +37,7 @@ python3 director.py                   # выбрать роботов и пол�
 
 | | Робот | Движений | Обучение | Запуск на роботе |
 | :---: | --- | :---: | --- | --- |
-| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | В симуляции выдержал все движения, средняя ошибка 2,4 см | Есть программа, ещё не пробовали |
+| <img src="docs/img/robot_x2.jpg" width="70" alt="AgiBot X2"> | **AgiBot X2 Ultra** ×2 | 71 | В симуляции выдержал все движения, средняя ошибка 2,4 см | Есть программа и [репетиция без робота](docs/na_robote.md), на роботе ещё не пробовали |
 | <img src="docs/img/robot_g1.jpg" width="70" alt="Unitree G1"> | **Unitree G1** ×2 | 71 | В симуляции выдержал все движения, точность 99 из 100 | Есть программа, ещё не пробовали |
 | <img src="docs/img/robot_h2.jpg" width="70" alt="Unitree H2"> | **Unitree H2** | 71 | В симуляции выдержал все движения, точность 98 из 100 | |
 | <img src="docs/img/robot_r1.jpg" width="70" alt="Unitree R1"> | **Unitree R1** | 71 | В симуляции выдержал все движения, точность 99 из 100 | |
@@ -53,6 +53,7 @@ python3 director.py                   # выбрать роботов и пол�
 | Состав, роли, план по секундам, эмоции на экране X2 | [docs/spektakl.md](docs/spektakl.md) |
 | Обучение роботов на сервере с видеокартой | [docs/obuchenie.md](docs/obuchenie.md) |
 | Запуск на настоящем роботе | [docs/na_robote.md](docs/na_robote.md) |
+| Камера над сценой и метки на роботах | [docs/kamera.md](docs/kamera.md) |
 | Движения: просмотр и формат файлов | [docs/dvizheniya.md](docs/dvizheniya.md) |
 
 Обучить X2 одной командой, когда сервер уже создан:
@@ -71,6 +72,8 @@ repliki.csv      реплики для озвучки
 motions/         движения в суставах каждого робота
 models/          упрощённые модели для просмотра
 posmotret.sh     просмотр в MuJoCo
+repetitsiya.sh   репетиция запуска X2 через ROS 2, без робота
+kamera.sh        камера над сценой: где стоят роботы, предупреждение о сближении
 yandex.sh        сервер в Yandex Cloud: создать, учить, скачать, удалить
 oblako.sh        само обучение, работает на сервере; x2/ и blink/: его части для разных роботов
 get_robots.sh    официальные модели и SDK всех роботов, около 6 ГБ

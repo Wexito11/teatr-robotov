@@ -48,7 +48,19 @@ karta "${GPU:=t4i}"
 say() { printf '\n== %s\n' "$*"; }
 die() { echo "СТОП: $*" >&2; exit 1; }
 usage() { sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
-da() { local a; read -rp "$1 [да/нет] " a || a=""; case "$a" in да|Да|ДА|д|y|Y|yes) return 0 ;; *) echo "Отменено."; return 1 ;; esac; }
+da() {  # da <вопрос> [да]: понимает и русские ответы, набранные в английской раскладке. Второе слово: что считать ответом, если его нет
+  local a n
+  for n in 1 2 3; do
+    read -rp "$1 [да/нет] " a || break
+    case "$a" in
+      да|Да|ДА|дА|д|Д|lf|Lf|LF|l|L|y|Y|yes|Yes|YES|si|Si) return 0 ;;
+      нет|Нет|НЕТ|н|Н|ytn|Ytn|YTN|n|N|no|No|NO) echo "Хорошо, не делаю."; return 1 ;;
+      *) echo "Не понял ответ «$a». Напишите да или нет" ;;
+    esac
+  done
+  if [ "${2:-}" = да ]; then return 0; fi
+  echo "Отменено."; return 1
+}
 
 SET='DeadlineExceeded|Unavailable|deadline exceeded|connection re|no such host|i/o timeout|TLS handshake|network is unreachable'
 yc_chitat() {  # yc для чтения: при обрыве связи пробует три раза. VIDNO=1 сразу показывает сообщения yc
@@ -205,7 +217,7 @@ nadezhno() {  # команда на сервере; при обрыве связ
   return 255
 }
 
-FAYLY=(--exclude=./.venv --exclude='./rezultat_*' --exclude=./rezultaty --exclude='*.zip' --exclude=./yandex_log.txt --exclude=./.git --exclude=./.github --exclude=./docs --exclude=./tests --exclude=./spektakl3d --exclude=__pycache__)
+FAYLY=(--exclude=./.venv --exclude=./.repetitsiya --exclude='./rezultat_*' --exclude=./rezultaty --exclude='*.zip' --exclude=./yandex_log.txt --exclude=./.git --exclude=./.github --exclude=./docs --exclude=./tests --exclude=./spektakl3d --exclude=__pycache__)
 versiya() { tar -C "$KIT" "${FAYLY[@]}" --sort=name --mtime=@0 --owner=0 --group=0 -cf - . | md5sum | cut -c1-32; }
 obnovit() {  # если комплект на компьютере новее, чем на сервере, загружает его
   local tam; tam=$(nadezhno "cat $RD/.versiya 2>/dev/null || echo net" | tail -1) || die "связь с сервером пропала"
@@ -631,12 +643,14 @@ zabrat() {  # сначала хранилище, потом сам сервер
   if [ -n "$novye" ]; then say "Скачано в $ARH"; itogi <<<"$novye"
   else
     echo "Новых результатов пока нет."
+    if novye=$(cd "$ARH" && ls -t rezultat_*_[0-9]*.tar.gz 2>/dev/null | head -3) && [ -n "$novye" ]; then say "Последние из скачанных раньше, в $ARH"; itogi <<<"$novye"; fi
     if [ -f "$ARH/rezultat_zhurnal.txt" ]; then say "Последние строки журнала обучения"; tail -c 6000 "$ARH/rezultat_zhurnal.txt" | sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g; s/\x1b[()][A-Z0-9]//g' | tr '\r' '\n' | grep -v '^[[:space:]]*$' | tail -12; fi
   fi
   if [ -n "$VKLYUCHIL" ]; then
-    if da "Сервер включался только для скачивания. Выключить его снова?"; then yc compute instance stop "$NAME" >/dev/null; echo "Сервер выключен, платится только диск. Удалить совсем: bash yandex.sh udalit"; return; fi
+    if da "Сервер включался только для скачивания. Выключить его снова?" да; then yc compute instance stop "$NAME" >/dev/null; echo "Сервер выключен, платится только диск. Удалить совсем: bash yandex.sh udalit"; return; fi
   fi
   est && [ "$(pole status <<<"$J")" != RUNNING ] && { echo "Сервер выключен, платится только диск."; return; }
+  say "СЕРВЕР ВКЛЮЧЁН И ОПЛАЧИВАЕТСЯ. Выключить: bash yandex.sh stop"
   napomnit
 }
 
