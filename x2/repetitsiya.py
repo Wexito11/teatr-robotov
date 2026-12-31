@@ -1,9 +1,9 @@
-"""Репетиция запуска X2: программа управления та же, что для настоящего робота, а вместо робота MuJoCo.
+"""Репетиция запуска X2 или G1: программа управления та же, что для настоящего робота, а вместо робота MuJoCo.
 
-  python repetitsiya.py <папка loco-mujoco-real> <политика> <куда писать> [--okno | --ruchnaya] движение ...
+  python repetitsiya.py <папка loco-mujoco-real> <политика> <куда писать> [--robot g1] [--okno | --ruchnaya] движение ...
 
 Запускает repetitsiya.sh. Порядок как на роботе: поза на подвесе, опустить на пол, включить политику,
-отпустить подвес, играть движения подряд. Связь только внутри этого компьютера, номер сети ROS 1, у робота он 0.
+отпустить подвес, играть движения подряд. Связь только внутри этого компьютера, номер сети 1, у робота он 0.
 """
 import argparse
 import os
@@ -38,24 +38,29 @@ class Seans:
             if f.name != "calm_windows.txt":
                 (nabor / f.name).symlink_to(f)
         (nabor / "calm_windows.txt").write_text("".join(f"{d}:0:0\n" for d in dvizheniya))
-        most = [sys.executable, "-u", str(Path(__file__).with_name("most.py")), str(a.repo), "--bundle", str(nabor)]
-        upr = [sys.executable, "-u", str(a.repo / "deployment/x2/deploy_x2.py"), "--bundle", str(nabor), "--gamepad", "none"]
+        most = [sys.executable, "-u", str(Path(__file__).with_name("most.py")), str(a.repo), a.robot, "--bundle", str(nabor)]
+        if a.robot == "g1":
+            most += ["--interface", "lo"]
+            upr = [sys.executable, "-u", str(Path(__file__).with_name("g1_podryad.py")), str(a.repo), "--bundle", str(nabor)]
+        else:
+            upr = [sys.executable, "-u", str(a.repo / "deployment/x2/deploy_x2.py"), "--bundle", str(nabor), "--gamepad", "none",
+                   "--wait-seconds", "60"]
         self.most = self.upr = None
         self.klavishi, self.potoki = None, []
         if a.ruchnaya:
             with open(a.kuda / "rezultat_repetitsiya_robot.txt", "w") as f:
-                self.most = subprocess.Popen(most + ["--viewer"], stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
-            self.upr = subprocess.Popen(upr + ["--wait-seconds", "60"])
+                self.most = subprocess.Popen(most + ["--viewer"], stdin=subprocess.PIPE, stdout=f, stderr=f, text=True, bufsize=1, start_new_session=True)
+            self.upr = subprocess.Popen(upr)
             return
         self.most = subprocess.Popen(most + (["--viewer"] if a.okno else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
         self._chitat(self.most, "most")
         try:
-            self.zhdat("most", r"\[bridge\] ROS domain")
+            self.zhdat("most", r"\[bridge\] (ROS )?domain")
             truba = str(t / "klavishi")
             os.mkfifo(truba)
             self.klavishi = os.open(truba, os.O_RDWR)
-            self.upr = subprocess.Popen(upr + ["--keys-from", truba, "--status-every", "0", "--wait-seconds", "60"], stdin=subprocess.DEVNULL,
+            self.upr = subprocess.Popen(upr + ["--keys-from", truba] + (["--status-every", "0"] if a.robot == "x2" else []), stdin=subprocess.DEVNULL,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, start_new_session=True)
             self._chitat(self.upr, "upr")
         except BaseException:
@@ -143,10 +148,17 @@ class Seans:
         self.most.wait()
 
     def zakryt(self):
-        for p, s in ((self.upr, signal.SIGINT), (self.most, signal.SIGINT)):
+        for p in (self.upr, self.most):
             if p is None or p.poll() is not None:
                 continue
-            p.send_signal(s)
+            if p is self.most:
+                try:
+                    p.stdin.write("q\n")
+                    p.wait(10)
+                    continue
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            p.send_signal(signal.SIGINT)
             try:
                 p.wait(15)
             except subprocess.TimeoutExpired:
@@ -182,6 +194,7 @@ def main():
     ap.add_argument("politika", type=Path)
     ap.add_argument("kuda", type=Path)
     ap.add_argument("dvizheniya", nargs="+")
+    ap.add_argument("--robot", choices=("x2", "g1"), default="x2")
     ap.add_argument("--okno", action="store_true")
     ap.add_argument("--ruchnaya", action="store_true")
     a = ap.parse_args()
@@ -217,7 +230,7 @@ def main():
         except KeyboardInterrupt:
             print("\nОстановлено")
     ploho = [x for x in itog if x[1]]
-    stroki = [f"AgiBot X2, репетиция через ROS 2: устоял в {len(itog) - len(ploho)} движениях из {len(itog)}"
+    stroki = [f"{'Unitree G1, репетиция через Unitree SDK' if a.robot == 'g1' else 'AgiBot X2, репетиция через ROS 2'}: устоял в {len(itog) - len(ploho)} движениях из {len(itog)}"
               + (f", ещё {vsego - len(itog)} не сыграно" if len(itog) < vsego else "")]
     if itog:
         stroki.append(f"Самый большой сдвиг: {max(itog, key=lambda x: x[2])[0]}, {max(x[2] for x in itog):.0f} см")

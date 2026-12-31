@@ -1,38 +1,43 @@
 #!/usr/bin/env bash
-# Репетиция запуска AgiBot X2 на своём компьютере. Программа управления та же, что для робота, а вместо робота MuJoCo.
+# Репетиция запуска AgiBot X2 и Unitree G1 на своём компьютере. Команды идут как настоящему роботу, а отвечает на них MuJoCo.
 # К настоящему роботу этот скрипт не подключается.
 #
-#   bash repetitsiya.sh talk bow cheer          # движения подряд, в окне MuJoCo
+#   bash repetitsiya.sh talk bow cheer          # X2: движения подряд, в окне MuJoCo
+#   bash repetitsiya.sh g1 talk bow cheer       # то же для G1. Так же: g1 vse, g1 ruchnaya talk
 #   bash repetitsiya.sh vse                     # все движения без окна, минут 10. Отчёт: rezultat_repetitsiya.txt
 #   bash repetitsiya.sh ruchnaya talk bow       # всё с клавиатуры, как это будет с роботом
 #
-# Нужны ROS 2 (Humble или Jazzy) и архив rezultat_x2_*.tar.gz. Другая политика: POLITIKA=папка bash repetitsiya.sh talk
+# Нужен архив rezultat_x2_*.tar.gz или rezultat_g1_*.tar.gz, для X2 ещё ROS 2 (Humble или Jazzy). Другая политика: POLITIKA=папка bash repetitsiya.sh talk
 # Всё ставится в папку .repetitsiya рядом с этим файлом. Удалить: rm -rf .repetitsiya
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 die() { echo "СТОП: $*" >&2; exit 1; }
-usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 R="$PWD/.repetitsiya"; PY="${PY:-/usr/bin/python3}"
 export PYTHONNOUSERSITE=1
 
+robot=x2; case "${1:-}" in x2|g1) robot="$1"; shift ;; esac
+case "$robot" in x2) imya="AgiBot X2"; csv=motions/csv/agibot_x2_ultra ;; g1) imya="Unitree G1"; csv=motions/csv/unitree_g1_29dof ;; esac
 rezhim=--okno; dv=()
 case "${1:-}" in
   ""|-h|--help) usage ;;
-  vse) rezhim=""; for f in motions/csv/agibot_x2_ultra/*.csv; do dv+=("$(basename "$f" .csv)"); done ;;
+  vse) rezhim=""; for f in "$csv"/*.csv; do dv+=("$(basename "$f" .csv)"); done ;;
   ruchnaya) rezhim=--ruchnaya; shift; dv=("$@"); [ $# -gt 0 ] || die "какие движения: bash repetitsiya.sh ruchnaya talk bow" ;;
   *) dv=("$@") ;;
 esac
-for d in "${dv[@]}"; do [ -f "motions/csv/agibot_x2_ultra/$d.csv" ] || die "движения $d нет. Список: ls motions/csv/agibot_x2_ultra"; done
+for d in "${dv[@]}"; do [ -f "$csv/$d.csv" ] || die "движения $d нет. Список: ls $csv"; done
 
-# ROS 2, без настроек из других рабочих папок
-unset PYTHONPATH AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH LD_LIBRARY_PATH ROS_DISTRO RMW_IMPLEMENTATION VIRTUAL_ENV
+# без настроек из других рабочих папок
+unset PYTHONPATH AMENT_PREFIX_PATH CMAKE_PREFIX_PATH COLCON_PREFIX_PATH LD_LIBRARY_PATH ROS_DISTRO RMW_IMPLEMENTATION VIRTUAL_ENV CYCLONEDDS_URI CYCLONEDDS_HOME
+mkdir -p "$R"
+
+sreda_x2() {
 ros=""; for d in ${ROS_PAPKA:-/opt/ros}/{humble,jazzy,*}; do [ ! -f "$d/setup.bash" ] || { ros="$d"; break; }; done
 [ -n "$ros" ] || die "ROS 2 не найден в /opt/ros. Пришлите вывод команды: ls /opt/ros; lsb_release -d"
 set +u
 # shellcheck disable=SC1091
 source "$ros/setup.bash"
 set -u
-mkdir -p "$R"
 
 # пять сообщений X2 собираются из описания в x2/soobshcheniya
 S="$R/soobshcheniya_$(basename "$ros")"
@@ -57,16 +62,40 @@ if ! "$R/venv/bin/python" -c "import mujoco, numpy; assert numpy.__version__ < '
 fi
 "$R/venv/bin/python" -c "import rclpy, mujoco; from aimdk_msgs.msg import JointCommandArray, JointStateArray; from sensor_msgs.msg import Imu; Imu()" \
   || die "ROS 2 и MuJoCo не заработали вместе. Пришлите строки выше"
+V="$R/venv"
+}
 
-# программа управления X2 и модель робота
+sreda_g1() {  # библиотека Unitree работает с Python не новее 3.10, на Ubuntu 24.04 он ставится рядом, система не меняется
+  V="$R/venv_g1"
+  if ! "$V/bin/python" -c "import mujoco, cyclonedds" 2>/dev/null; then
+    echo "Первый запуск: ставлю Python 3.10, MuJoCo и связь Unitree, несколько минут"
+    rm -rf "$V"
+    if "$PY" -c 'import sys; sys.exit(sys.version_info[:2] > (3, 10))'; then
+      "$PY" -m venv "$V" || die "нужен модуль venv: sudo apt install python3-venv"
+      "$V/bin/python" -m pip install -q "cyclonedds==0.10.2" "mujoco>=3.3" numpy || die "библиотеки не установились, причина выше"
+    else
+      [ -x "$R/venv_uv/bin/uv" ] || { "$PY" -m venv "$R/venv_uv" && "$R/venv_uv/bin/python" -m pip install -q uv; } || die "программа uv не установилась, причина выше"
+      export UV_PYTHON_INSTALL_DIR="$R/python" UV_CACHE_DIR="$R/uv"
+      "$R/venv_uv/bin/uv" venv -q --python 3.10 "$V" && "$R/venv_uv/bin/uv" pip install -q --python "$V/bin/python" "cyclonedds==0.10.2" "mujoco>=3.3" numpy \
+        || die "библиотеки не установились, причина выше"
+    fi
+  fi
+  if [ ! -d "$R/unitree_sdk2_python/.git" ]; then echo "Скачиваю библиотеку Unitree"; git clone -q https://github.com/unitreerobotics/unitree_sdk2_python "$R/unitree_sdk2_python"; fi
+  git -C "$R/unitree_sdk2_python" checkout -q 814556d
+  export PYTHONPATH="$R/unitree_sdk2_python"
+  "$V/bin/python" -c "import mujoco; from unitree_sdk2py.utils.crc import CRC; CRC()" || die "библиотека Unitree не заработала. Пришлите строки выше"
+}
+"sreda_$robot"
+
+# программа управления и модель робота
 K=.venv/loco-mujoco-real; [ -d "$K/.git" ] || K="$R/loco-mujoco-real"
-if [ ! -d "$K/.git" ]; then echo "Скачиваю программу управления X2 (около 60 МБ)"; git clone -q https://github.com/robfiras/loco-mujoco-real "$K"; fi
+if [ ! -d "$K/.git" ]; then echo "Скачиваю программу управления (около 60 МБ)"; git clone -q https://github.com/robfiras/loco-mujoco-real "$K"; fi
 git -C "$K" checkout -q dc9c4d0
 
 p="${POLITIKA:-}"
 if [ -z "$p" ]; then
-  a=$(ls -t {.,rezultaty}/rezultat_x2_[0-9]*.tar.gz 2>/dev/null | head -1) || true
-  [ -n "$a" ] || die "нет архива rezultat_x2_*.tar.gz. Скачать: bash yandex.sh zabrat"
+  a=$(ls -t {.,rezultaty}/rezultat_"$robot"_[0-9]*.tar.gz 2>/dev/null | head -1) || true
+  [ -n "$a" ] || die "нет архива rezultat_${robot}_*.tar.gz. Скачать: bash yandex.sh zabrat"
   p="$R/$(basename "$a" .tar.gz)"
   [ -d "$p/politika" ] || { rm -rf "$p" "$p.chast"; mkdir "$p.chast"; tar -xzf "$a" -C "$p.chast" ./politika; mv "$p.chast" "$p"; }
   p="$p/politika"; echo "Политика из $(basename "$a")"
@@ -81,9 +110,10 @@ if [ "$rezhim" = --ruchnaya ]; then
   2. В окне MuJoCo нажмите 9 два-три раза, чтобы опустить робота на пол.
   3. Здесь нажмите Enter: политика включится и начнёт держать равновесие.
   4. В окне MuJoCo нажмите 7: подвес отпущен.
-  5. Здесь: Enter — играть движение, n и p — следующее и прошлое, s — просто стоять, Ctrl+C — отключить моторы и выйти.
+  5. Здесь: Enter — играть движение, n и p — следующее и прошлое, Ctrl+C — отключить моторы и выйти.
 Подтолкнуть робота: двойной щелчок по нему в окне, затем Ctrl и правая кнопка мыши.
 
 T
 fi
-exec "$R/venv/bin/python" x2/repetitsiya.py "$K" "$p" "$PWD" ${rezhim:+"$rezhim"} -- "${dv[@]}"
+echo "$imya: репетиция, это не настоящий робот"
+exec "$V/bin/python" x2/repetitsiya.py "$K" "$p" "$PWD" --robot "$robot" ${rezhim:+"$rezhim"} -- "${dv[@]}"

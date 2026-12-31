@@ -3,7 +3,7 @@
 
 Роботам программа ничего не отправляет: «СТОП» видит и слышит человек у пульта.
 
-  bash kamera.sh proverka                  # проверка на нарисованном видео, камера не нужна
+  bash kamera.sh proverka --okno           # проверка на нарисованном видео, камера не нужна. Без --okno только текст
   bash kamera.sh kalibrovka 0              # один раз для каждой камеры: показать ей доску из docs/metki.pdf
   bash kamera.sh mesto 0 --shirina 9 --glubina 6    # когда камера повешена и метки 1–4 лежат на полу
   bash kamera.sh smotret 0                 # карта сцены. Две камеры: smotret 0 2
@@ -201,6 +201,15 @@ def opasnosti(gde):
     return sorted(itog, reverse=True)
 
 
+def ekran(kart, kadry):
+    """Карта сцены, а рядом то, что видят камеры."""
+    h = kart.shape[0] // len(kadry)
+    vid = [cv2.resize(k, (round(k.shape[1] * h / k.shape[0]), h), interpolation=cv2.INTER_AREA) for k in kadry]
+    w = max(v.shape[1] for v in vid)
+    st = np.vstack([cv2.copyMakeBorder(v, 0, 0, 0, w - v.shape[1], cv2.BORDER_CONSTANT) for v in vid])
+    return np.hstack([kart, cv2.copyMakeBorder(st, 0, kart.shape[0] - st.shape[0], 0, 0, cv2.BORDER_CONSTANT)])
+
+
 def karta(gde, starye, uroven, M=90):
     h, w = int((STAGE_D + 1) * M), int((STAGE_W + 1) * M)
     im = np.full((h, w, 3), 40, np.uint8)
@@ -215,7 +224,7 @@ def karta(gde, starye, uroven, M=90):
     if uroven:
         cv2.rectangle(im, (0, 0), (w - 1, h - 1), (0, 0, 255) if uroven == 2 else (0, 190, 255), 14)
         if uroven == 2:
-            cv2.putText(im, "STOP", (w // 2 - 110, 90), cv2.FONT_HERSHEY_SIMPLEX, 3, (0, 0, 255), 8)
+            cv2.putText(im, "STOP", (w // 2 - 110 * M // 90, M), cv2.FONT_HERSHEY_SIMPLEX, M / 30, (0, 0, 255), 8)
     return im
 
 
@@ -230,17 +239,25 @@ def smotret(a, na_kadr=None):
     f = open(FAYL.with_name(f"rezultat_kamera_{time.strftime('%m%d_%H%M%S')}.csv"), "w", newline="", encoding="utf-8")
     zh = csv.writer(f)
     zh.writerow(["секунда", "робот", "x", "y", "поворот"])
+    if not a.bez_okna:
+        cv2.namedWindow("scena", cv2.WINDOW_NORMAL)
+        cv2.resizeWindow("scena", 1300, 412)
     print("Смотрю на сцену. Закончить: Esc в окне или Ctrl+C здесь")
     try:
         while not a.sek or time.time() - t0 < a.sek:
-            nabl, est = {}, False
+            nabl, est, kadry = {}, False, []
             for imya, c in kam.items():
                 ok, kadr = c.read()
                 if not ok:
                     continue
                 est, k = True, d["kamery"][imya]
                 razmer_ok(k, kadr, imya)
-                for nm, u in nayti(isk, kadr).items():
+                metki = nayti(isk, kadr)
+                if not a.bez_okna:
+                    for u in metki.values():
+                        cv2.polylines(kadr, [u.round().astype(np.int32)], True, (0, 255, 0), 4)
+                    kadry.append(kadr)
+                for nm, u in metki.items():
                     if nm in NOMERA:
                         ves = cv2.contourArea(u.astype(np.float32))      # камера, которая видит метку крупнее, точнее
                         nabl.setdefault(NOMERA[nm], []).append((ves, *gde_robot(k, u, vysota(d, NOMERA[nm]))))
@@ -276,8 +293,9 @@ def smotret(a, na_kadr=None):
             if na_kadr:
                 na_kadr(n - 1, gde, uroven)
             if not a.bez_okna:
-                cv2.imshow("scena", karta(gde, videl, uroven))
-                if cv2.waitKey(1) == 27:
+                posl = ekran(karta(gde, videl, uroven, 60), kadry)
+                cv2.imshow("scena", posl)
+                if cv2.waitKey(getattr(a, "pauza", 1)) == 27:
                     break
     except KeyboardInterrupt:
         pass
@@ -374,7 +392,7 @@ def proverka(a):
         stop.append(uroven)
 
     print("— smotret")
-    smotret(argparse.Namespace(kamery=[str(papka / "scena.avi")], bez_okna=True, sek=0, udp=0), sverit)
+    smotret(argparse.Namespace(kamery=[str(papka / "scena.avi")], bez_okna=not a.okno, sek=0, udp=0, pauza=120), sverit)
     pravda = [opasnosti({r: put[r](i / 15) for r in put}) for i in range(kadry)]
     nado = [p[0][0] if p else 0 for p in pravda]
     sovpalo = np.mean([x == y for x, y in zip(stop, nado)])
@@ -383,13 +401,20 @@ def proverka(a):
     print(f"Предупреждения совпали с настоящими в {100 * sovpalo:.0f}% кадров")
     horosho = len(osh) > 0.97 * vsego and np.median(osh) < 3 and np.quantile(osh, 0.99) < 10 and ugl.max() < 5 and sovpalo > 0.95 and 2 in nado and 0 in nado
     print("Всё в порядке" if horosho else "ПРОВЕРКА НЕ ПРОШЛА")
+    if a.okno:
+        print("Закрыть окно: нажмите в нём любую клавишу")
+        t = time.time()
+        while time.time() - t < 120 and cv2.waitKey(100) < 0 and cv2.getWindowProperty("scena", cv2.WND_PROP_VISIBLE) > 0:
+            pass
     sys.exit(not horosho)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p = ap.add_subparsers(dest="chto", required=True)
-    p.add_parser("proverka").add_argument("--podrobno", action="store_true")
+    x = p.add_parser("proverka")
+    x.add_argument("--okno", action="store_true", help="показать карту и вид с камеры")
+    x.add_argument("--podrobno", action="store_true")
     x = p.add_parser("kalibrovka")
     x.add_argument("kamera")
     x.add_argument("--vidov", type=int, default=25)
